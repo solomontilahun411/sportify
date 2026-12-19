@@ -1,0 +1,199 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Check } from 'lucide-react';
+import { useStore } from '../context/StoreContext';
+import { BrandLogo } from './BrandLogo';
+
+const FOOTER_GROUPS = [
+  {
+    title: 'Products',
+    links: [
+      { label: 'Running Shoes', to: '/catalog?category=running-shoes' },
+      { label: 'Basketball Shoes', to: '/catalog?category=basketball-shoes' },
+      { label: 'Lifestyle Sneakers', to: '/catalog?category=lifestyle-sneakers' },
+      { label: 'Sportswear', to: '/catalog?category=sportswear' },
+      { label: 'Training Clothes', to: '/catalog?category=training-clothes' },
+      { label: 'Accessories', to: '/catalog?category=accessories' },
+      { label: 'End of Year Sale', to: '/catalog?sale=true' },
+    ],
+  },
+  {
+    title: 'Sports',
+    links: [
+      { label: 'Running', to: '/catalog?sport=running' },
+      { label: 'Basketball', to: '/catalog?sport=basketball' },
+      { label: 'Football', to: '/catalog?sport=football' },
+      { label: 'Gym & Training', to: '/catalog?sport=gym-training' },
+      { label: 'Tennis', to: '/catalog?sport=tennis' },
+      { label: 'Outdoor', to: '/catalog?sport=outdoor' },
+    ],
+  },
+  {
+    title: 'Collections',
+    links: [
+      { label: 'Apex Retro', to: '/product/apex-retro-low' },
+      { label: 'Velocity Carbon', to: '/product/velocity-carbon-pro' },
+      { label: 'Surge Court XI', to: '/product/surge-court-xi' },
+      { label: 'Meridian Knit', to: '/product/meridian-knit-track-jacket' },
+      { label: 'New Arrivals', to: '/catalog?sort=newest' },
+      { label: 'Most Popular', to: '/catalog?sort=popular' },
+    ],
+  },
+  {
+    title: 'Support',
+    links: [
+      { label: 'Order Tracking', to: '/orders' },
+      { label: 'Returns & Exchanges', to: '/orders' },
+      { label: 'Shipping Info', to: '/checkout' },
+      { label: 'My Account', to: '/account' },
+      { label: 'Saved Wishlist', to: '/wishlist' },
+      { label: 'Admin Console', to: '/admin' },
+    ],
+  },
+  {
+    title: 'Company Info',
+    links: [
+      { label: 'About SPORTIFY', to: '/about' },
+      { label: 'Editorial Stories', to: '/#editorial' },
+      { label: 'Club Rewards', to: '/account' },
+      { label: 'Sustainability', to: '/about' },
+      { label: 'Contact Us', to: '/contact' },
+    ],
+  },
+];
+
+export const Footer: React.FC = () => {
+  const { subscribeNewsletter } = useStore();
+  const [email, setEmail] = useState('');
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const result = subscribeNewsletter(email);
+    setFeedback(result);
+    if (result.ok) {
+      setEmail('');
+    }
+  };
+
+  return (
+    <footer className="mt-auto w-full">
+      {/* Membership & Newsletter CTA Band (echoing reference slate-pine band) */}
+      <section className="w-full bg-[#467867] text-white">
+        <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 px-6 py-9 md:flex-row">
+          <div className="text-center md:text-left">
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-wide uppercase leading-none">
+              Join Sportify Club &amp; Unlock More Rewards
+            </h2>
+            <p className="mt-2 text-sm text-white/90">
+              Early access to limited drops, member-only pricing, and complimentary standard shipping.
+            </p>
+          </div>
+
+          <div className="w-full max-w-md">
+            <form onSubmit={handleSubmit} className="flex flex-col gap-2 sm:flex-row" noValidate>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (feedback) setFeedback(null);
+                }}
+                placeholder="Enter your email address"
+                aria-label="Email address for newsletter"
+                className="h-11 flex-1 bg-white px-4 text-sm text-[#111111] placeholder-[#6B6B6B] outline-none focus:ring-2 focus:ring-black"
+              />
+              <button
+                type="submit"
+                className="inline-flex h-11 items-center justify-center gap-2 bg-white px-6 text-xs font-bold tracking-[0.12em] uppercase text-black transition-colors hover:bg-black hover:text-white border border-black/15 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Sign Up</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+            {feedback && (
+              <p
+                className={`mt-2 flex items-center gap-1.5 text-xs font-medium ${
+                  feedback.ok ? 'text-white' : 'text-amber-100'
+                }`}
+                role="status"
+              >
+                {feedback.ok && <Check className="h-3.5 w-3.5 shrink-0" />}
+                <span>{feedback.message}</span>
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Main Black Multi-Column Footer */}
+      <div className="bg-black text-white">
+        <div className="mx-auto max-w-[1440px] px-6 py-14 lg:px-10">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 lg:grid-cols-6">
+            {FOOTER_GROUPS.map((group) => (
+              <div key={group.title}>
+                <h3 className="text-xs font-bold tracking-[0.12em] uppercase text-white mb-4">
+                  {group.title}
+                </h3>
+                <ul className="space-y-2.5">
+                  {group.links.map((link) => (
+                    <li key={link.label}>
+                      <Link
+                        to={link.to}
+                        className="text-[13px] text-neutral-400 hover:text-white transition-colors"
+                      >
+                        {link.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+
+            {/* Follow Us & Brand Column */}
+            <div>
+              <h3 className="text-xs font-bold tracking-[0.12em] uppercase text-white mb-4">
+                Follow Us
+              </h3>
+              <ul className="space-y-2.5 text-[13px] text-neutral-400">
+                {['Instagram', 'X (Twitter)', 'YouTube', 'TikTok', 'Strava Club'].map((platform) => (
+                  <li key={platform}>
+                    <a
+                      href={`https://${platform.toLowerCase().replace(/[^a-z]/g, '')}.com`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-white transition-colors"
+                    >
+                      {platform}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-7">
+                <BrandLogo inverted size="sm" />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/15 pt-8 text-xs text-neutral-400 sm:flex-row">
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+              <Link to="/orders" className="hover:text-white transition-colors">
+                Privacy Policy
+              </Link>
+              <Link to="/orders" className="hover:text-white transition-colors">
+                Terms and Conditions
+              </Link>
+              <Link to="/orders" className="hover:text-white transition-colors">
+                Accessibility
+              </Link>
+              <Link to="/orders" className="hover:text-white transition-colors">
+                Shipping &amp; Returns
+              </Link>
+            </div>
+            <p className="tabular-nums">&copy; {new Date().getFullYear()} SPORTIFY Athletics. All rights reserved.</p>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+};

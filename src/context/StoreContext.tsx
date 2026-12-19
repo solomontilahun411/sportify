@@ -1,0 +1,231 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { INITIAL_ORDERS, INITIAL_PRODUCTS, INITIAL_REVIEWS } from '../data/catalogData';
+import type { Order, OrderStatus, Product, Review, ToastMessage } from '../types/store';
+
+interface StoreContextValue {
+  products: Product[];
+  orders: Order[];
+  reviews: Review[];
+  newsletterEmails: string[];
+  toasts: ToastMessage[];
+  addToast: (message: string, type?: ToastMessage['type']) => void;
+  removeToast: (id: string) => void;
+  addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'rating' | 'reviewCount'>) => Product;
+  updateProduct: (id: string, updates: Partial<Product>) => void;
+  deleteProduct: (id: string) => void;
+  createOrder: (order: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => Order;
+  updateOrderStatus: (id: string, status: OrderStatus) => void;
+  addReview: (review: Omit<Review, 'id' | 'createdAt' | 'verified'>) => Review;
+  subscribeNewsletter: (email: string) => { ok: boolean; message: string };
+}
+
+const StoreContext = createContext<StoreContextValue | undefined>(undefined);
+
+const STORAGE_KEYS = {
+  products: 'sportify_products_v1',
+  orders: 'sportify_orders_v1',
+  reviews: 'sportify_reviews_v1',
+  newsletter: 'sportify_newsletter_v1',
+};
+
+function loadJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [products, setProducts] = useState<Product[]>(() => loadJson(STORAGE_KEYS.products, INITIAL_PRODUCTS));
+  const [orders, setOrders] = useState<Order[]>(() => loadJson(STORAGE_KEYS.orders, INITIAL_ORDERS));
+  const [reviews, setReviews] = useState<Review[]>(() => loadJson(STORAGE_KEYS.reviews, INITIAL_REVIEWS));
+  const [newsletterEmails, setNewsletterEmails] = useState<string[]>(() =>
+    loadJson(STORAGE_KEYS.newsletter, [])
+  );
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.products, JSON.stringify(products));
+    } catch {
+      // ignore storage errors
+    }
+  }, [products]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
+    } catch {
+      // ignore storage errors
+    }
+  }, [orders]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.reviews, JSON.stringify(reviews));
+    } catch {
+      // ignore storage errors
+    }
+  }, [reviews]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.newsletter, JSON.stringify(newsletterEmails));
+    } catch {
+      // ignore storage errors
+    }
+  }, [newsletterEmails]);
+
+  const removeToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const addToast = useCallback(
+    (message: string, type: ToastMessage['type'] = 'success') => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      setToasts((prev) => [...prev.slice(-3), { id, type, message }]);
+      window.setTimeout(() => removeToast(id), 3400);
+    },
+    [removeToast]
+  );
+
+  const addProduct = useCallback(
+    (data: Omit<Product, 'id' | 'createdAt' | 'rating' | 'reviewCount'>) => {
+      const newProduct: Product = {
+        ...data,
+        id: `prod-${Date.now()}`,
+        createdAt: new Date().toISOString().slice(0, 10),
+        rating: 5.0,
+        reviewCount: 0,
+      };
+      setProducts((prev) => [newProduct, ...prev]);
+      addToast(`Added "${newProduct.name}" to catalog`);
+      return newProduct;
+    },
+    [addToast]
+  );
+
+  const updateProduct = useCallback(
+    (id: string, updates: Partial<Product>) => {
+      setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
+      addToast('Product updated');
+    },
+    [addToast]
+  );
+
+  const deleteProduct = useCallback(
+    (id: string) => {
+      setProducts((prev) => prev.filter((p) => p.id !== id));
+      addToast('Product removed from catalog', 'info');
+    },
+    [addToast]
+  );
+
+  const createOrder = useCallback(
+    (orderData: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => {
+      const orderNum = 10043 + orders.length;
+      const newOrder: Order = {
+        ...orderData,
+        id: `SP-${orderNum}`,
+        createdAt: new Date().toISOString().slice(0, 10),
+        trackingNumber: `SPX-${Math.floor(88291200 + Math.random() * 9000)}`,
+      };
+      setOrders((prev) => [newOrder, ...prev]);
+      // Decrement product inventory safely
+      setProducts((prev) =>
+        prev.map((prod) => {
+          const orderedQty = newOrder.items
+            .filter((item) => item.productId === prod.id)
+            .reduce((sum, item) => sum + item.quantity, 0);
+          if (!orderedQty) return prod;
+          return { ...prod, stock: Math.max(0, prod.stock - orderedQty) };
+        })
+      );
+      return newOrder;
+    },
+    [orders.length]
+  );
+
+  const updateOrderStatus = useCallback(
+    (id: string, status: OrderStatus) => {
+      setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
+      addToast(`Order ${id} marked as ${status}`);
+    },
+    [addToast]
+  );
+
+  const addReview = useCallback(
+    (reviewData: Omit<Review, 'id' | 'createdAt' | 'verified'>) => {
+      const newReview: Review = {
+        ...reviewData,
+        id: `rev-${Date.now()}`,
+        createdAt: new Date().toISOString().slice(0, 10),
+        verified: true,
+      };
+      setReviews((prev) => [newReview, ...prev]);
+      setProducts((prev) =>
+        prev.map((p) => {
+          if (p.id !== reviewData.productId) return p;
+          const totalRating = p.rating * p.reviewCount + reviewData.rating;
+          const nextCount = p.reviewCount + 1;
+          return {
+            ...p,
+            reviewCount: nextCount,
+            rating: Number((totalRating / nextCount).toFixed(1)),
+          };
+        })
+      );
+      addToast('Thank you for reviewing this product');
+      return newReview;
+    },
+    [addToast]
+  );
+
+  const subscribeNewsletter = useCallback(
+    (rawEmail: string) => {
+      const email = rawEmail.trim().toLowerCase();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(email)) {
+        return { ok: false, message: 'Please enter a valid email address.' };
+      }
+      if (newsletterEmails.includes(email)) {
+        return { ok: true, message: 'You are already subscribed to SPORTIFY Club updates.' };
+      }
+      setNewsletterEmails((prev) => [email, ...prev]);
+      addToast('Welcome to SPORTIFY Club');
+      return { ok: true, message: 'Subscribed! Welcome to SPORTIFY Club updates and early drops.' };
+    },
+    [addToast, newsletterEmails]
+  );
+
+  return (
+    <StoreContext.Provider
+      value={{
+        products,
+        orders,
+        reviews,
+        newsletterEmails,
+        toasts,
+        addToast,
+        removeToast,
+        addProduct,
+        updateProduct,
+        deleteProduct,
+        createOrder,
+        updateOrderStatus,
+        addReview,
+        subscribeNewsletter,
+      }}
+    >
+      {children}
+    </StoreContext.Provider>
+  );
+};
+
+export function useStore() {
+  const ctx = useContext(StoreContext);
+  if (!ctx) throw new Error('useStore must be used inside StoreProvider');
+  return ctx;
+}
