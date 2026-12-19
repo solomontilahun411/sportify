@@ -1,0 +1,21 @@
+{
+  "categories": [
+    { "name": "Running Shoes", "slug": "running-shoes" },
+    { "name": "Basketball Shoes", "slug": "basketball-shoes" },
+    { "name": "Lifestyle Sneakers", "slug": "lifestyle-sneakers" },
+    { "name": "Sportswear", "slug": "sportswear" },
+    { "name": "Training Clothes", "slug": "training-clothes" },
+    { "name": "Accessories", "slug": "accessories" }
+  ],
+  "coupons": [
+    { "code": "SPORTIFY10", "discount_type": "percent", "value": 10, "min_subtotal": 50 },
+    { "code": "WINTER20", "discount_type": "percent", "value": 20, "min_subtotal": 120 },
+    { "code": "FREESHIP", "discount_type": "shipping", "value": 0, "min_subtotal": 0 }
+  ],
+  "sample_products": [
+    { "sku": "SP-AR-101", "slug": "apex-retro-low", "name": "Apex Retro Low", "price": 110, "original_price": 135, "sport": "outdoor", "gender": "unisex" },
+    { "sku": "SP-VC-204", "slug": "velocity-carbon-pro", "name": "Velocity Carbon Pro", "price": 180, "original_price": 240, "sport": "running", "gender": "men" },
+    { "sku": "SP-SC-309", "slug": "surge-court-xi", "name": "Surge Court XI", "price": 130, "original_price": 175, "sport": "basketball", "gender": "men" },
+    { "sku": "SP-MK-412", "slug": "meridian-knit-track-jacket", "name": "Meridian Knit Track Jacket", "price": 96, "original_price": 160, "sport": "gym-training", "gender": "women" }
+  ]
+}
