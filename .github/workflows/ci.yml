@@ -1,0 +1,122 @@
+name: SPORTIFY CI
+
+on:
+  push:
+    branches: [main, frontend, backend]
+  pull_request:
+    branches: [main, frontend, backend]
+
+jobs:
+  frontend:
+    name: Frontend Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if frontend exists on branch
+        id: check_frontend
+        run: |
+          if [ -f "package.json" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No package.json on this branch; skipping frontend job."
+          fi
+
+      - name: Setup Node.js 22
+        if: steps.check_frontend.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        if: steps.check_frontend.outputs.exists == 'true'
+        run: npm ci
+
+      - name: TypeScript check
+        if: steps.check_frontend.outputs.exists == 'true'
+        run: npx tsc --noEmit
+
+      - name: Build production bundle
+        if: steps.check_frontend.outputs.exists == 'true'
+        run: npm run build
+
+  backend:
+    name: Backend Django Checks & Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: sportify_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_postgres_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres -d sportify_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DJANGO_SECRET_KEY: ci-ephemeral-test-secret-not-for-production
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_NAME: sportify_ci
+      DB_USER: postgres
+      DB_PASSWORD: ci_postgres_password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      FRONTEND_URL: http://localhost:3000
+      SEED_DEMO_USERS: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if backend exists on branch
+        id: check_backend
+        run: |
+          if [ -f "backend/requirements.txt" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "No backend/requirements.txt on this branch; skipping backend job."
+          fi
+
+      - name: Setup Python 3.12
+        if: steps.check_backend.outputs.exists == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Python dependencies
+        if: steps.check_backend.outputs.exists == 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Run Django system checks
+        if: steps.check_backend.outputs.exists == 'true'
+        working-directory: backend
+        run: python manage.py check
+
+      - name: Generate migrations & migrate PostgreSQL
+        if: steps.check_backend.outputs.exists == 'true'
+        working-directory: backend
+        run: |
+          python manage.py makemigrations accounts categories products carts wishlist orders payments reviews inventory coupons --noinput
+          python manage.py migrate --noinput
+
+      - name: Verify seed_products command
+        if: steps.check_backend.outputs.exists == 'true'
+        working-directory: backend
+        run: python manage.py seed_products
+
+      - name: Run automated API test suite
+        if: steps.check_backend.outputs.exists == 'true'
+        working-directory: backend
+        run: python manage.py test accounts products carts orders coupons --verbosity=2
