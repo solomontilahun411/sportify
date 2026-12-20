@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { COUPONS } from '../data/catalogData';
+import { isApiEnabled } from '../services/api';
+import { orderService } from '../services/orderService';
 import type { CartItem, Coupon, DeliveryMethod, Product } from '../types/store';
 import { useStore } from './StoreContext';
 
@@ -17,6 +19,7 @@ interface CartContextValue {
   clearCart: () => void;
   coupon: Coupon | null;
   applyCoupon: (code: string) => { ok: boolean; message: string };
+  applyCouponAsync: (code: string) => Promise<{ ok: boolean; message: string }>;
   removeCoupon: () => void;
   deliveryMethod: DeliveryMethod;
   setDeliveryMethod: (method: DeliveryMethod) => void;
@@ -153,6 +156,42 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [addToast, subtotal]
   );
 
+  const applyCouponAsync = useCallback(
+    async (rawCode: string) => {
+      if (!isApiEnabled()) {
+        return applyCoupon(rawCode);
+      }
+      const code = rawCode.trim().toUpperCase();
+      try {
+        const res = await orderService.validateCoupon(code, subtotal);
+        if (!res.valid || !res.code || !res.discount_type) {
+          return { ok: false, message: res.detail ?? 'Coupon is not valid.' };
+        }
+        const apiCoupon: Coupon = {
+          code: res.code,
+          type: res.discount_type,
+          value: Number(res.value ?? 0),
+          minSubtotal: 0,
+          description:
+            res.discount_type === 'shipping'
+              ? 'Free standard shipping'
+              : res.discount_type === 'percent'
+                ? `${res.value}% off`
+                : `$${res.value} off`,
+        };
+        setCoupon(apiCoupon);
+        addToast(`Promo code ${apiCoupon.code} applied`);
+        return { ok: true, message: `${apiCoupon.code} applied: ${apiCoupon.description}` };
+      } catch (err) {
+        return {
+          ok: false,
+          message: err instanceof Error ? err.message : 'Unable to validate promo code.',
+        };
+      }
+    },
+    [addToast, applyCoupon, subtotal]
+  );
+
   const removeCoupon = useCallback(() => {
     setCoupon(null);
     addToast('Promo code removed', 'info');
@@ -188,6 +227,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearCart,
         coupon,
         applyCoupon,
+        applyCouponAsync,
         removeCoupon,
         deliveryMethod,
         setDeliveryMethod,

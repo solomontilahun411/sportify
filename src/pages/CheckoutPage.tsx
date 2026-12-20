@@ -5,6 +5,8 @@ import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
+import { isApiEnabled } from '../services/api';
+import { orderService } from '../services/orderService';
 import type { DeliveryMethod, Order } from '../types/store';
 
 export const CheckoutPage: React.FC = () => {
@@ -19,10 +21,10 @@ export const CheckoutPage: React.FC = () => {
     deliveryMethod,
     setDeliveryMethod,
     clearCart,
-    applyCoupon,
+    applyCouponAsync,
     removeCoupon,
   } = useCart();
-  const { createOrder, addToast } = useStore();
+  const { createOrderAsync, addToast } = useStore();
 
   const defaultAddr = user?.addresses[0];
   const [fullName, setFullName] = useState(
@@ -39,6 +41,7 @@ export const CheckoutPage: React.FC = () => {
   const [promoCode, setPromoCode] = useState('');
   const [promoFeedback, setPromoFeedback] = useState('');
   const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
 
   if (confirmedOrder) {
@@ -132,63 +135,77 @@ export const CheckoutPage: React.FC = () => {
     );
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!fullName.trim() || !email.trim() || !street.trim() || !city.trim() || !postalCode.trim()) {
       setFormError('Please complete all required customer and shipping address fields.');
       return;
     }
     setFormError('');
+    setSubmitting(true);
 
-    const order = createOrder({
-      userId: user?.id,
-      customerName: fullName.trim(),
-      customerEmail: email.trim(),
-      shippingAddress: {
-        fullName: fullName.trim(),
-        street: street.trim(),
-        city: city.trim(),
-        state: state.trim() || 'N/A',
-        postalCode: postalCode.trim(),
-        country: country.trim(),
-        phone: phone.trim() || 'Not provided',
-      },
-      deliveryMethod,
-      paymentMethod,
-      paymentStatus:
+    try {
+      const order = await createOrderAsync({
+        userId: user?.id,
+        customerName: fullName.trim(),
+        customerEmail: email.trim(),
+        shippingAddress: {
+          fullName: fullName.trim(),
+          street: street.trim(),
+          city: city.trim(),
+          state: state.trim() || 'N/A',
+          postalCode: postalCode.trim(),
+          country: country.trim(),
+          phone: phone.trim() || 'Not provided',
+        },
+        deliveryMethod,
+        paymentMethod,
+        paymentStatus:
+          paymentMethod === 'cod'
+            ? 'Cash on Delivery Pending'
+            : 'Awaiting Provider Verification',
+        status: paymentMethod === 'cod' ? 'Processing' : 'Pending Payment',
+        items: items.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          image: item.image,
+          price: item.price,
+          size: item.size,
+          color: item.color,
+          quantity: item.quantity,
+        })),
+        subtotal,
+        discount,
+        shipping: shippingCost,
+        total,
+        couponCode: coupon?.code,
+      });
+
+      if (paymentMethod === 'stripe_sandbox' && isApiEnabled()) {
+        try {
+          await orderService.createStripeIntent(order.id);
+        } catch {
+          addToast('Order saved — configure STRIPE_SECRET_KEY on backend to capture payment.', 'info');
+        }
+      }
+
+      clearCart();
+      setConfirmedOrder(order);
+      addToast(
         paymentMethod === 'cod'
-          ? 'Cash on Delivery Pending'
-          : 'Awaiting Provider Verification',
-      status: paymentMethod === 'cod' ? 'Processing' : 'Pending Payment',
-      items: items.map((item) => ({
-        productId: item.productId,
-        name: item.name,
-        image: item.image,
-        price: item.price,
-        size: item.size,
-        color: item.color,
-        quantity: item.quantity,
-      })),
-      subtotal,
-      discount,
-      shipping: shippingCost,
-      total,
-      couponCode: coupon?.code,
-    });
-
-    clearCart();
-    setConfirmedOrder(order);
-    addToast(
-      paymentMethod === 'cod'
-        ? `Order ${order.id} placed with Cash on Delivery`
-        : `Order draft ${order.id} saved — awaiting payment verification`,
-      paymentMethod === 'cod' ? 'success' : 'info'
-    );
+          ? `Order ${order.id} placed with Cash on Delivery`
+          : `Order draft ${order.id} saved — awaiting payment verification`,
+        paymentMethod === 'cod' ? 'success' : 'info'
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleCoupon = () => {
+  const handleCoupon = async () => {
     if (!promoCode.trim()) return;
-    const res = applyCoupon(promoCode);
+    const res = await applyCouponAsync(promoCode);
     setPromoFeedback(res.message);
     if (res.ok) setPromoCode('');
   };

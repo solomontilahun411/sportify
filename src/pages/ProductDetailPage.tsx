@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,11 +18,17 @@ import { useStore } from '../context/StoreContext';
 
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const { products, reviews, addReview } = useStore();
+  const { products, reviews, addReviewAsync, loadProductReviews } = useStore();
   const { addToCart } = useCart();
   const { isWishlisted, toggleWishlist, user } = useAuth();
 
   const product = products.find((p) => p.slug === slug);
+
+  useEffect(() => {
+    if (product?.id) {
+      loadProductReviews(product.id);
+    }
+  }, [loadProductReviews, product?.id]);
 
   const [selectedImg, setSelectedImg] = useState(0);
   const [selectedColor, setSelectedColor] = useState<string>('');
@@ -79,14 +85,14 @@ export const ProductDetailPage: React.FC = () => {
     });
   };
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reviewName.trim() || !reviewTitle.trim() || !reviewComment.trim()) {
       setReviewError('Please fill in your name, review headline, and comment.');
       return;
     }
     setReviewError('');
-    addReview({
+    await addReviewAsync({
       productId: product.id,
       authorName: reviewName.trim(),
       title: reviewTitle.trim(),

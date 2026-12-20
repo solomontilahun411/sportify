@@ -1,7 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { INITIAL_ORDERS, INITIAL_PRODUCTS, INITIAL_REVIEWS } from '../data/catalogData';
-import { isApiEnabled } from '../services/api';
+import { getAccessToken, isApiEnabled } from '../services/api';
+import { orderService } from '../services/orderService';
 import { productService } from '../services/productService';
+import { reviewService } from '../services/reviewService';
 import type { Order, OrderStatus, Product, Review, ToastMessage } from '../types/store';
 
 interface StoreContextValue {
@@ -18,8 +20,11 @@ interface StoreContextValue {
   updateProduct: (id: string, updates: Partial<Product>) => void;
   deleteProduct: (id: string) => void;
   createOrder: (order: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => Order;
+  createOrderAsync: (order: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => Promise<Order>;
   updateOrderStatus: (id: string, status: OrderStatus) => void;
   addReview: (review: Omit<Review, 'id' | 'createdAt' | 'verified'>) => Review;
+  addReviewAsync: (review: Omit<Review, 'id' | 'createdAt' | 'verified'>) => Promise<Review>;
+  loadProductReviews: (productId: string) => Promise<void>;
   subscribeNewsletter: (email: string) => { ok: boolean; message: string };
 }
 
@@ -72,6 +77,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       .finally(() => {
         if (active) setIsLoadingCatalog(false);
       });
+
+    if (getAccessToken()) {
+      orderService
+        .list()
+        .then((apiOrders) => {
+          if (active && apiOrders.length > 0) {
+            setOrders(apiOrders);
+          }
+        })
+        .catch(() => {
+          // keep local orders fallback
+        });
+    }
+
     return () => {
       active = false;
     };
@@ -185,8 +204,33 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [orders.length]
   );
 
+  const createOrderAsync = useCallback(
+    async (orderData: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => {
+      if (isApiEnabled() && getAccessToken()) {
+        try {
+          const apiOrder = await orderService.createFromCart({
+            shippingAddress: orderData.shippingAddress,
+            deliveryMethod: orderData.deliveryMethod,
+            couponCode: orderData.couponCode,
+          });
+          setOrders((prev) => [apiOrder, ...prev]);
+          return apiOrder;
+        } catch {
+          // Fall back to local order creation if backend cart is empty or unavailable
+        }
+      }
+      return createOrder(orderData);
+    },
+    [createOrder]
+  );
+
   const updateOrderStatus = useCallback(
     (id: string, status: OrderStatus) => {
+      if (isApiEnabled() && getAccessToken() && /^\d+$/.test(id)) {
+        orderService.updateStatus(Number(id), status).catch(() => {
+          addToast('Could not sync status with backend API', 'error');
+        });
+      }
       setOrders((prev) => prev.map((o) => (o.id === id ? { ...o, status } : o)));
       addToast(`Order ${id} marked as ${status}`);
     },
@@ -219,6 +263,43 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     },
     [addToast]
   );
+
+  const addReviewAsync = useCallback(
+    async (reviewData: Omit<Review, 'id' | 'createdAt' | 'verified'>) => {
+      if (isApiEnabled() && getAccessToken() && /^\d+$/.test(reviewData.productId)) {
+        try {
+          const apiReview = await reviewService.create({
+            productId: reviewData.productId,
+            rating: reviewData.rating,
+            title: reviewData.title,
+            comment: reviewData.comment,
+          });
+          setReviews((prev) => [apiReview, ...prev]);
+          addToast('Review saved to server');
+          return apiReview;
+        } catch {
+          addToast('Saved locally — sign in to sync reviews to server', 'info');
+        }
+      }
+      return addReview(reviewData);
+    },
+    [addReview, addToast]
+  );
+
+  const loadProductReviews = useCallback(async (productId: string) => {
+    if (!isApiEnabled() || !/^\d+$/.test(productId)) return;
+    try {
+      const apiReviews = await reviewService.listByProduct(productId);
+      if (apiReviews.length > 0) {
+        setReviews((prev) => {
+          const others = prev.filter((r) => r.productId !== productId);
+          return [...apiReviews, ...others];
+        });
+      }
+    } catch {
+      // keep local reviews
+    }
+  }, []);
 
   const subscribeNewsletter = useCallback(
     (rawEmail: string) => {
@@ -253,8 +334,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         updateProduct,
         deleteProduct,
         createOrder,
+        createOrderAsync,
         updateOrderStatus,
         addReview,
+        addReviewAsync,
+        loadProductReviews,
         subscribeNewsletter,
       }}
     >
