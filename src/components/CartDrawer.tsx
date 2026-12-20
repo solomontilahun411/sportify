@@ -16,7 +16,7 @@ export const CartDrawer: React.FC = () => {
     shippingCost,
     total,
     coupon,
-    applyCoupon,
+    applyCouponAsync,
     removeCoupon,
     freeShippingThreshold,
   } = useCart();
@@ -30,10 +30,10 @@ export const CartDrawer: React.FC = () => {
   const remainingForFree = Math.max(0, freeShippingThreshold - (subtotal - discount));
   const progressPct = Math.min(100, Math.round(((subtotal - discount) / freeShippingThreshold) * 100));
 
-  const handleApplyPromo = (e: React.FormEvent) => {
+  const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!promoInput.trim()) return;
-    const res = applyCoupon(promoInput);
+    const res = await applyCouponAsync(promoInput);
     setPromoMsg(res);
     if (res.ok) setPromoInput('');
   };
