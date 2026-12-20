@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { INITIAL_ORDERS, INITIAL_PRODUCTS, INITIAL_REVIEWS } from '../data/catalogData';
+import { isApiEnabled } from '../services/api';
+import { productService } from '../services/productService';
 import type { Order, OrderStatus, Product, Review, ToastMessage } from '../types/store';
 
 interface StoreContextValue {
@@ -8,6 +10,8 @@ interface StoreContextValue {
   reviews: Review[];
   newsletterEmails: string[];
   toasts: ToastMessage[];
+  dataSource: 'api' | 'local';
+  isLoadingCatalog: boolean;
   addToast: (message: string, type?: ToastMessage['type']) => void;
   removeToast: (id: string) => void;
   addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'rating' | 'reviewCount'>) => Product;
@@ -45,6 +49,33 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     loadJson(STORAGE_KEYS.newsletter, [])
   );
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [dataSource, setDataSource] = useState<'api' | 'local'>('local');
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
+
+  // Hydrate catalog from Django REST Framework API when VITE_API_URL is configured
+  useEffect(() => {
+    if (!isApiEnabled()) return;
+    let active = true;
+    setIsLoadingCatalog(true);
+    productService
+      .list()
+      .then(({ results }) => {
+        if (!active) return;
+        if (results.length > 0) {
+          setProducts(results);
+          setDataSource('api');
+        }
+      })
+      .catch(() => {
+        if (active) setDataSource('local');
+      })
+      .finally(() => {
+        if (active) setIsLoadingCatalog(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -117,10 +148,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const deleteProduct = useCallback(
     (id: string) => {
+      const target = products.find((p) => p.id === id);
+      if (isApiEnabled() && dataSource === 'api' && target) {
+        productService.delete(target.slug).catch(() => {
+          addToast('Could not delete product from backend API', 'error');
+        });
+      }
       setProducts((prev) => prev.filter((p) => p.id !== id));
       addToast('Product removed from catalog', 'info');
     },
-    [addToast]
+    [addToast, dataSource, products]
   );
 
   const createOrder = useCallback(
@@ -208,6 +245,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         reviews,
         newsletterEmails,
         toasts,
+        dataSource,
+        isLoadingCatalog,
         addToast,
         removeToast,
         addProduct,

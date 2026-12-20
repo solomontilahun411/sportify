@@ -7,7 +7,7 @@ import { useStore } from '../context/StoreContext';
 type AuthMode = 'login' | 'register' | 'forgot';
 
 export const AccountPage: React.FC = () => {
-  const { user, login, register, logout, updateProfile, addAddress, removeAddress, wishlist } =
+  const { user, login, loginAsync, registerAsync, logout, updateProfile, addAddress, removeAddress, wishlist } =
     useAuth();
   const { orders, addToast } = useStore();
 
@@ -17,6 +17,7 @@ export const AccountPage: React.FC = () => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [authMsg, setAuthMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   // Profile editor state
   const [editFirst, setEditFirst] = useState(user?.firstName ?? '');
@@ -30,8 +31,9 @@ export const AccountPage: React.FC = () => {
   const [addrPostal, setAddrPostal] = useState('');
 
   if (!user) {
-    const handleAuth = (e: React.FormEvent) => {
+    const handleAuth = async (e: React.FormEvent) => {
       e.preventDefault();
+      if (submitting) return;
       if (mode === 'forgot') {
         if (!email.trim()) {
           setAuthMsg({ ok: false, text: 'Enter your account email to receive reset steps.' });
@@ -43,12 +45,17 @@ export const AccountPage: React.FC = () => {
         });
         return;
       }
-      if (mode === 'login') {
-        const res = login(email, password);
-        setAuthMsg({ ok: res.ok, text: res.message });
-      } else {
-        const res = register({ firstName, lastName, email, password });
-        setAuthMsg({ ok: res.ok, text: res.message });
+      setSubmitting(true);
+      try {
+        if (mode === 'login') {
+          const res = await loginAsync(email, password);
+          setAuthMsg({ ok: res.ok, text: res.message });
+        } else {
+          const res = await registerAsync({ firstName, lastName, email, password });
+          setAuthMsg({ ok: res.ok, text: res.message });
+        }
+      } finally {
+        setSubmitting(false);
       }
     };
 
