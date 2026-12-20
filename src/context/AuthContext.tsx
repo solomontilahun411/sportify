@@ -1,4 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { getAccessToken, isApiEnabled } from '../services/api';
+import { authService } from '../services/authService';
 import type { Address, User } from '../types/store';
 import { useStore } from './StoreContext';
 
@@ -12,12 +14,19 @@ interface AuthContextValue {
   allUsers: User[];
   wishlist: string[];
   login: (email: string, password: string) => { ok: boolean; message: string };
+  loginAsync: (email: string, password: string) => Promise<{ ok: boolean; message: string }>;
   register: (payload: {
     firstName: string;
     lastName: string;
     email: string;
     password: string;
   }) => { ok: boolean; message: string };
+  registerAsync: (payload: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    password: string;
+  }) => Promise<{ ok: boolean; message: string }>;
   logout: () => void;
   updateProfile: (updates: Partial<Pick<User, 'firstName' | 'lastName' | 'phone'>>) => void;
   addAddress: (address: Omit<Address, 'id'>) => void;
@@ -99,6 +108,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     loadJson(STORAGE_KEYS.wishlist, ['prod-01'])
   );
 
+  // Restore JWT session from Django backend when VITE_API_URL is configured
+  useEffect(() => {
+    if (!isApiEnabled() || !getAccessToken()) return;
+    authService
+      .getMe()
+      .then((apiUser) => {
+        setAccounts((prev) => {
+          const exists = prev.some((acc) => acc.user.id === apiUser.id);
+          return exists
+            ? prev.map((acc) => (acc.user.id === apiUser.id ? { ...acc, user: apiUser } : acc))
+            : [{ user: apiUser, password: '' }, ...prev];
+        });
+        setCurrentUserId(apiUser.id);
+      })
+      .catch(() => {
+        authService.logout();
+      });
+  }, []);
+
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.accounts, JSON.stringify(accounts));
@@ -169,7 +197,51 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [accounts, addToast]
   );
 
+  const loginAsync = useCallback(
+    async (email: string, password: string) => {
+      if (!isApiEnabled()) {
+        return login(email, password);
+      }
+      try {
+        const apiUser = await authService.login(email.trim(), password);
+        setAccounts((prev) => {
+          const exists = prev.some((acc) => acc.user.id === apiUser.id);
+          return exists
+            ? prev.map((acc) => (acc.user.id === apiUser.id ? { ...acc, user: apiUser } : acc))
+            : [{ user: apiUser, password: '' }, ...prev];
+        });
+        setCurrentUserId(apiUser.id);
+        addToast(`Signed in as ${apiUser.firstName}`);
+        return { ok: true, message: 'Signed in via Django JWT API.' };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Unable to sign in.';
+        return { ok: false, message };
+      }
+    },
+    [addToast, login]
+  );
+
+  const registerAsync = useCallback(
+    async (payload: { firstName: string; lastName: string; email: string; password: string }) => {
+      if (!isApiEnabled()) {
+        return register(payload);
+      }
+      try {
+        const apiUser = await authService.register(payload);
+        setAccounts((prev) => [{ user: apiUser, password: '' }, ...prev]);
+        setCurrentUserId(apiUser.id);
+        addToast(`Welcome to SPORTIFY Club, ${apiUser.firstName}!`);
+        return { ok: true, message: 'Account created via Django JWT API.' };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : 'Registration failed.';
+        return { ok: false, message };
+      }
+    },
+    [addToast, register]
+  );
+
   const logout = useCallback(() => {
+    authService.logout();
     setCurrentUserId(null);
     addToast('You have been signed out', 'info');
   }, [addToast]);
@@ -248,7 +320,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         allUsers,
         wishlist,
         login,
+        loginAsync,
         register,
+        registerAsync,
         logout,
         updateProfile,
         addAddress,
