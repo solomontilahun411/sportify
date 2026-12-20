@@ -4,12 +4,6 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Compass,
-  Dumbbell,
-  Footprints,
-  Trophy,
-  Zap,
-  CircleDot,
 } from 'lucide-react';
 import { ArticleModal } from '../components/ArticleModal';
 import { ProductCard } from '../components/ProductCard';
@@ -32,14 +26,6 @@ const LATEST_TABS: { id: 'all' | ProductCategory; label: string }[] = [
   { id: 'training-clothes', label: 'Training' },
 ];
 
-const SPORT_ICONS = {
-  football: CircleDot,
-  basketball: Trophy,
-  running: Footprints,
-  'gym-training': Dumbbell,
-  tennis: Zap,
-  outdoor: Compass,
-};
 
 export const HomePage: React.FC = () => {
   const { products } = useStore();
@@ -351,29 +337,30 @@ export const HomePage: React.FC = () => {
           ref={sportsScrollRef}
           className="sport-scrollbar flex gap-4 overflow-x-auto pb-4 snap-x"
         >
-          {SPORTS_CATEGORIES.map((sport) => {
-            const Icon = SPORT_ICONS[sport.slug];
-            return (
-              <Link
-                key={sport.slug}
-                to={`/catalog?sport=${sport.slug}`}
-                className="group snap-start flex w-56 shrink-0 flex-col bg-[#F5F5F5] p-6 transition-colors hover:bg-black hover:text-white"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-display text-4xl font-extrabold tracking-tight text-[#111111]/15 group-hover:text-white/20">
-                    {sport.code}
-                  </span>
-                  <Icon className="h-7 w-7 text-black group-hover:text-white transition-colors" />
-                </div>
-                <div className="mt-10">
-                  <h3 className="text-base font-bold uppercase tracking-wider">{sport.name}</h3>
-                  <p className="mt-1 text-xs text-[#666666] group-hover:text-neutral-300">
-                    {sport.subtitle}
-                  </p>
-                </div>
-              </Link>
-            );
-          })}
+          {SPORTS_CATEGORIES.map((sport) => (
+            <Link
+              key={sport.slug}
+              to={`/catalog?sport=${sport.slug}`}
+              className="group relative snap-start w-60 sm:w-64 shrink-0 aspect-[3/4] overflow-hidden bg-[#141414] flex flex-col justify-end"
+            >
+              <SafeImage
+                src={sport.image}
+                alt={sport.alt}
+                className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.04]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent transition-opacity duration-300 group-hover:from-black/90" />
+              <div className="relative z-10 p-5 text-white">
+                <h3 className="font-display text-2xl font-extrabold uppercase tracking-wide leading-none">
+                  {sport.name}
+                </h3>
+                <p className="mt-1.5 text-xs text-neutral-200">{sport.subtitle}</p>
+                <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.12em] text-white opacity-90 transition-all duration-300 group-hover:translate-x-0.5 group-hover:opacity-100">
+                  <span>Shop</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </span>
+              </div>
+            </Link>
+          ))}
         </div>
       </section>
 

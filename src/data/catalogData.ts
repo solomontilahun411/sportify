@@ -7,6 +7,12 @@ export const ASSETS = {
   knitApparel: '/src/assets/images/collection_knit_apparel_1797675909418.jpg',
   marathonRunners: '/src/assets/images/editorial_marathon_runners_1797675910348.jpg',
   gymTraining: '/src/assets/images/editorial_gym_training_1797675910235.jpg',
+  sportFootball: '/src/assets/images/sport_football_action_1797763825732.jpg',
+  sportBasketball: '/src/assets/images/sport_basketball_court_1797763828304.jpg',
+  sportRunning: '/src/assets/images/sport_running_road_1797763829022.jpg',
+  sportGymTraining: '/src/assets/images/sport_gym_training_1797763829189.jpg',
+  sportTennis: '/src/assets/images/sport_tennis_court_1797763826974.jpg',
+  sportOutdoor: '/src/assets/images/sport_outdoor_trail_1797763829149.jpg',
 };
 
 export const COUPONS: Coupon[] = [
@@ -446,12 +452,60 @@ export const INITIAL_PRODUCTS: Product[] = [
 ];
 
 export const SPORTS_CATEGORIES = [
-  { slug: 'football', name: 'Football', code: 'FB', subtitle: 'Match & turf', accent: '#111111' },
-  { slug: 'basketball', name: 'Basketball', code: 'BB', subtitle: 'Hardwood gear', accent: '#1D3F7A' },
-  { slug: 'running', name: 'Running', code: 'RN', subtitle: 'Road & marathon', accent: '#2E2E2E' },
-  { slug: 'gym-training', name: 'Gym & Training', code: 'GT', subtitle: 'Strength & HIIT', accent: '#1F1F1F' },
-  { slug: 'tennis', name: 'Tennis', code: 'TN', subtitle: 'Court precision', accent: '#3F6E5D' },
-  { slug: 'outdoor', name: 'Outdoor', code: 'OD', subtitle: 'Trail & everyday', accent: '#6B5C4E' },
+  {
+    slug: 'football',
+    name: 'Football',
+    code: 'FB',
+    subtitle: 'Match & turf',
+    accent: '#111111',
+    image: ASSETS.sportFootball,
+    alt: 'Football player driving down the pitch in dark atmospheric lighting',
+  },
+  {
+    slug: 'basketball',
+    name: 'Basketball',
+    code: 'BB',
+    subtitle: 'Hardwood gear',
+    accent: '#1D3F7A',
+    image: ASSETS.sportBasketball,
+    alt: 'Basketball player exploding toward the hoop on a moody hardwood court',
+  },
+  {
+    slug: 'running',
+    name: 'Running',
+    code: 'RN',
+    subtitle: 'Road & marathon',
+    accent: '#2E2E2E',
+    image: ASSETS.sportRunning,
+    alt: 'Distance runner sprinting along an open road at dawn',
+  },
+  {
+    slug: 'gym-training',
+    name: 'Gym & Training',
+    code: 'GT',
+    subtitle: 'Strength & HIIT',
+    accent: '#1F1F1F',
+    image: ASSETS.sportGymTraining,
+    alt: 'Athlete training with heavy weights in a minimalist dark gym',
+  },
+  {
+    slug: 'tennis',
+    name: 'Tennis',
+    code: 'TN',
+    subtitle: 'Court precision',
+    accent: '#3F6E5D',
+    image: ASSETS.sportTennis,
+    alt: 'Tennis player lunging into a shot on a sleek dark hard court',
+  },
+  {
+    slug: 'outdoor',
+    name: 'Outdoor',
+    code: 'OD',
+    subtitle: 'Trail & everyday',
+    accent: '#6B5C4E',
+    image: ASSETS.sportOutdoor,
+    alt: 'Trail athlete moving along a misty mountain ridge path',
+  },
 ] as const;
 
 export const EDITORIAL_ARTICLES: EditorialArticle[] = [
