@@ -1,7 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { getAccessToken, isApiEnabled } from '../services/api';
 import { authService } from '../services/authService';
+import { wishlistService } from '../services/wishlistService';
 import type { Address, User } from '../types/store';
+import { isNumericApiId } from '../utils/apiMappers';
 import { useStore } from './StoreContext';
 
 interface StoredAccount {
@@ -107,6 +109,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [wishlist, setWishlist] = useState<string[]>(() =>
     loadJson(STORAGE_KEYS.wishlist, ['prod-01'])
   );
+  const [wishlistItemIds, setWishlistItemIds] = useState<Record<string, number>>({});
 
   // Restore JWT session from Django backend when VITE_API_URL is configured
   useEffect(() => {
@@ -121,6 +124,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             : [{ user: apiUser, password: '' }, ...prev];
         });
         setCurrentUserId(apiUser.id);
+        wishlistService
+          .list()
+          .then(({ items, productIds }) => {
+            setWishlist(productIds);
+            const map: Record<string, number> = {};
+            items.forEach((item) => {
+              map[String(item.product)] = item.id;
+            });
+            setWishlistItemIds(map);
+          })
+          .catch(() => {
+            // keep local wishlist fallback
+          });
       })
       .catch(() => {
         authService.logout();
@@ -295,20 +311,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const toggleWishlist = useCallback(
     (productId: string, productName?: string) => {
-      setWishlist((prev) => {
-        const exists = prev.includes(productId);
-        if (exists) {
-          addToast(
-            productName ? `Removed ${productName} from wishlist` : 'Removed from wishlist',
-            'info'
-          );
-          return prev.filter((id) => id !== productId);
+      const exists = wishlist.includes(productId);
+      if (exists) {
+        const backendItemId = wishlistItemIds[productId];
+        if (isApiEnabled() && getAccessToken() && backendItemId) {
+          wishlistService
+            .remove(backendItemId)
+            .then(() => {
+              setWishlistItemIds((cur) => {
+                const next = { ...cur };
+                delete next[productId];
+                return next;
+              });
+            })
+            .catch(() => {
+              // keep optimistic local state
+            });
         }
-        addToast(productName ? `Saved ${productName} to wishlist` : 'Saved to wishlist');
-        return [productId, ...prev];
-      });
+        setWishlist((prev) => prev.filter((id) => id !== productId));
+        addToast(
+          productName ? `Removed ${productName} from wishlist` : 'Removed from wishlist',
+          'info'
+        );
+        return;
+      }
+      if (isApiEnabled() && getAccessToken() && isNumericApiId(productId)) {
+        wishlistService
+          .add(Number(productId))
+          .then((record) => {
+            setWishlistItemIds((cur) => ({ ...cur, [productId]: record.id }));
+          })
+          .catch(() => {
+            // keep optimistic local state
+          });
+      }
+      setWishlist((prev) => (prev.includes(productId) ? prev : [productId, ...prev]));
+      addToast(productName ? `Saved ${productName} to wishlist` : 'Saved to wishlist');
     },
-    [addToast]
+    [addToast, wishlist, wishlistItemIds]
   );
 
   const isWishlisted = useCallback((productId: string) => wishlist.includes(productId), [wishlist]);

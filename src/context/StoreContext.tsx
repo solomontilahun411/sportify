@@ -1,10 +1,13 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { COUPONS, INITIAL_ORDERS, INITIAL_PRODUCTS, INITIAL_REVIEWS } from '../data/catalogData';
 import { getAccessToken, isApiEnabled } from '../services/api';
+import { couponService } from '../services/couponService';
+import { inventoryService } from '../services/inventoryService';
 import { orderService } from '../services/orderService';
 import { productService } from '../services/productService';
 import { reviewService } from '../services/reviewService';
 import type { Coupon, Order, OrderStatus, Product, Review, ToastMessage } from '../types/store';
+import { isNumericApiId, mapApiCoupon } from '../utils/apiMappers';
 import {
   adjustStockQuantity,
   computeProductRating,
@@ -86,6 +89,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [dataSource, setDataSource] = useState<'api' | 'local'>('local');
   const [isLoadingCatalog, setIsLoadingCatalog] = useState(false);
+  const [couponIdMap, setCouponIdMap] = useState<Record<string, number>>({});
 
   // Hydrate catalog from Django REST Framework API when VITE_API_URL is configured
   useEffect(() => {
@@ -118,6 +122,34 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         })
         .catch(() => {
           // keep local orders fallback
+        });
+
+      couponService
+        .list()
+        .then(({ coupons: apiCoupons, records }) => {
+          if (!active) return;
+          if (apiCoupons.length > 0) {
+            setCoupons(apiCoupons);
+            const map: Record<string, number> = {};
+            records.forEach((rec) => {
+              map[normalizeCouponCode(rec.code)] = rec.id;
+            });
+            setCouponIdMap(map);
+          }
+        })
+        .catch(() => {
+          // non-admin or API unavailable — keep local coupons
+        });
+
+      reviewService
+        .listAll(true)
+        .then((apiReviews) => {
+          if (active && apiReviews.length > 0) {
+            setReviews(apiReviews);
+          }
+        })
+        .catch(() => {
+          // keep local reviews fallback
         });
     }
 
@@ -224,6 +256,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const adjustProductStock = useCallback(
     (id: string, delta: number) => {
+      if (isApiEnabled() && getAccessToken() && isNumericApiId(id)) {
+        inventoryService
+          .adjustStock({
+            productId: Number(id),
+            delta,
+            reason: delta >= 0 ? 'restock' : 'adjustment',
+            note: 'Admin dashboard stock adjustment',
+          })
+          .catch(() => {
+            addToast('Could not sync stock adjustment to server', 'error');
+          });
+      }
       setProducts((prev) =>
         prev.map((p) => (p.id === id ? { ...p, stock: adjustStockQuantity(p.stock, delta) } : p))
       );
@@ -235,6 +279,18 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const setProductStock = useCallback(
     (id: string, stock: number) => {
       const safeStock = Math.max(0, Math.floor(Number.isFinite(stock) ? stock : 0));
+      if (isApiEnabled() && getAccessToken() && isNumericApiId(id)) {
+        inventoryService
+          .adjustStock({
+            productId: Number(id),
+            setStock: safeStock,
+            reason: 'adjustment',
+            note: 'Admin dashboard inline stock update',
+          })
+          .catch(() => {
+            addToast('Could not sync stock update to server', 'error');
+          });
+      }
       setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, stock: safeStock } : p)));
       addToast(`Stock updated to ${safeStock} units`);
     },
@@ -356,31 +412,49 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const toggleReviewStatus = useCallback(
     (id: string) => {
+      const target = reviews.find((r) => r.id === id);
+      if (!target) return;
+      const nextStatus: Review['status'] = target.status === 'hidden' ? 'approved' : 'hidden';
+      if (isApiEnabled() && getAccessToken() && isNumericApiId(id)) {
+        reviewService.updateModeration(id, { status: nextStatus }).catch(() => {
+          addToast('Could not sync review status with server', 'error');
+        });
+      }
       setReviews((prev) => {
-        const target = prev.find((r) => r.id === id);
-        if (!target) return prev;
-        const nextStatus: Review['status'] = target.status === 'hidden' ? 'approved' : 'hidden';
         const next = prev.map((r) => (r.id === id ? { ...r, status: nextStatus } : r));
         syncProductRatingFromReviews(target.productId, next);
-        addToast(nextStatus === 'approved' ? 'Review published' : 'Review hidden from storefront', 'info');
         return next;
       });
+      addToast(nextStatus === 'approved' ? 'Review published' : 'Review hidden from storefront', 'info');
     },
-    [addToast, syncProductRatingFromReviews]
+    [addToast, reviews, syncProductRatingFromReviews]
   );
 
   const toggleReviewVerified = useCallback(
     (id: string) => {
+      const target = reviews.find((r) => r.id === id);
+      if (!target) return;
+      const nextVerified = !target.verified;
+      if (isApiEnabled() && getAccessToken() && isNumericApiId(id)) {
+        reviewService.updateModeration(id, { verified_purchase: nextVerified }).catch(() => {
+          addToast('Could not sync review verification with server', 'error');
+        });
+      }
       setReviews((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, verified: !r.verified } : r))
+        prev.map((r) => (r.id === id ? { ...r, verified: nextVerified } : r))
       );
       addToast('Review verification updated', 'info');
     },
-    [addToast]
+    [addToast, reviews]
   );
 
   const deleteReview = useCallback(
     (id: string) => {
+      if (isApiEnabled() && getAccessToken() && isNumericApiId(id)) {
+        reviewService.remove(id).catch(() => {
+          addToast('Could not delete review from server', 'error');
+        });
+      }
       setReviews((prev) => {
         const target = prev.find((r) => r.id === id);
         const next = prev.filter((r) => r.id !== id);
@@ -425,6 +499,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         minSubtotal: Math.max(0, coupon.minSubtotal),
         active: coupon.active !== false,
       };
+      if (isApiEnabled() && getAccessToken()) {
+        couponService
+          .create(nextCoupon)
+          .then((record) => {
+            setCouponIdMap((prev) => ({ ...prev, [normalizeCouponCode(record.code)]: record.id }));
+            setCoupons((prev) =>
+              prev.map((c) => (normalizeCouponCode(c.code) === code ? mapApiCoupon(record) : c))
+            );
+          })
+          .catch(() => {
+            addToast('Could not sync new promo code to server', 'error');
+          });
+      }
       setCoupons((prev) => [nextCoupon, ...prev]);
       addToast(`Created promo code ${code}`);
       return { ok: true, message: `Created promo code ${code}` };
@@ -434,20 +521,42 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const toggleCouponActive = useCallback(
     (code: string) => {
+      const normalized = normalizeCouponCode(code);
+      const target = coupons.find((c) => normalizeCouponCode(c.code) === normalized);
+      if (!target) return;
+      const nextActive = target.active === false;
+      const backendId = couponIdMap[normalized];
+      if (isApiEnabled() && getAccessToken() && backendId) {
+        couponService.update(backendId, { active: nextActive }).catch(() => {
+          addToast('Could not sync promo code status to server', 'error');
+        });
+      }
       setCoupons((prev) =>
-        prev.map((c) => (c.code === code ? { ...c, active: c.active === false } : c))
+        prev.map((c) => (normalizeCouponCode(c.code) === normalized ? { ...c, active: nextActive } : c))
       );
       addToast(`Updated status for ${code}`, 'info');
     },
-    [addToast]
+    [addToast, couponIdMap, coupons]
   );
 
   const deleteCoupon = useCallback(
     (code: string) => {
-      setCoupons((prev) => prev.filter((c) => c.code !== code));
+      const normalized = normalizeCouponCode(code);
+      const backendId = couponIdMap[normalized];
+      if (isApiEnabled() && getAccessToken() && backendId) {
+        couponService.remove(backendId).catch(() => {
+          addToast('Could not delete promo code from server', 'error');
+        });
+      }
+      setCoupons((prev) => prev.filter((c) => normalizeCouponCode(c.code) !== normalized));
+      setCouponIdMap((prev) => {
+        const next = { ...prev };
+        delete next[normalized];
+        return next;
+      });
       addToast(`Deleted promo code ${code}`, 'info');
     },
-    [addToast]
+    [addToast, couponIdMap]
   );
 
   const subscribeNewsletter = useCallback(

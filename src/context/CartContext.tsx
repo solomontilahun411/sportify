@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { isApiEnabled } from '../services/api';
-import { orderService } from '../services/orderService';
+import { couponService } from '../services/couponService';
 import type { CartItem, Coupon, DeliveryMethod, Product } from '../types/store';
 import { calculateCouponDiscount, validateCoupon } from '../utils/storeLogic';
 import { useStore } from './StoreContext';
@@ -156,7 +156,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       const code = rawCode.trim().toUpperCase();
       try {
-        const res = await orderService.validateCoupon(code, subtotal);
+        const res = await couponService.validate(code, subtotal);
         if (!res.valid || !res.code || !res.discount_type) {
           return { ok: false, message: res.detail ?? 'Coupon is not valid.' };
         }
@@ -164,7 +164,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
           code: res.code,
           type: res.discount_type,
           value: Number(res.value ?? 0),
-          minSubtotal: 0,
+          minSubtotal: Number(res.min_subtotal ?? 0),
+          active: true,
           description:
             res.discount_type === 'shipping'
               ? 'Free standard shipping'
