@@ -1,6 +1,13 @@
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from .views import LowStockViewSet
+
+from .views import InventoryMovementViewSet, LowStockViewSet, adjust_inventory
 
 router = DefaultRouter()
 router.register("low-stock", LowStockViewSet, basename="low-stock")
-urlpatterns = router.urls
+router.register("movements", InventoryMovementViewSet, basename="inventory-movements")
+
+urlpatterns = [
+    path("adjust/", adjust_inventory, name="inventory-adjust"),
+    path("", include(router.urls)),
+]
