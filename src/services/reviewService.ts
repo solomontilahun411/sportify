@@ -1,38 +1,24 @@
 import type { Review } from '../types/store';
+import { type ApiReviewRecord, mapApiReviewRecord } from '../utils/apiMappers';
 import { apiRequest } from './api';
-
-interface ApiReview {
-  id: number;
-  product: number;
-  author_name: string;
-  rating: number;
-  title: string;
-  comment: string;
-  verified_purchase: boolean;
-  created_at: string;
-}
-
-function mapApiReview(r: ApiReview): Review {
-  return {
-    id: String(r.id),
-    productId: String(r.product),
-    authorName: r.author_name || 'Verified Athlete',
-    rating: r.rating,
-    title: r.title,
-    comment: r.comment,
-    verified: r.verified_purchase,
-    createdAt: r.created_at.slice(0, 10),
-  };
-}
 
 export const reviewService = {
   async listByProduct(productId: string): Promise<Review[]> {
-    const data = await apiRequest<{ results: ApiReview[] } | ApiReview[]>(
+    const data = await apiRequest<{ results: ApiReviewRecord[] } | ApiReviewRecord[]>(
       `/reviews/?product=${encodeURIComponent(productId)}`,
       { auth: false }
     );
     const list = Array.isArray(data) ? data : data.results;
-    return list.map(mapApiReview);
+    return list.map(mapApiReviewRecord);
+  },
+
+  async listAll(includeHidden = true): Promise<Review[]> {
+    const suffix = includeHidden ? '?include_hidden=true' : '';
+    const data = await apiRequest<{ results: ApiReviewRecord[] } | ApiReviewRecord[]>(
+      `/reviews/${suffix}`
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    return list.map(mapApiReviewRecord);
   },
 
   async create(payload: {
@@ -41,7 +27,7 @@ export const reviewService = {
     title: string;
     comment: string;
   }): Promise<Review> {
-    const data = await apiRequest<ApiReview>('/reviews/', {
+    const data = await apiRequest<ApiReviewRecord>('/reviews/', {
       method: 'POST',
       body: {
         product: Number(payload.productId),
@@ -50,6 +36,21 @@ export const reviewService = {
         comment: payload.comment,
       },
     });
-    return mapApiReview(data);
+    return mapApiReviewRecord(data);
+  },
+
+  async updateModeration(
+    id: string,
+    updates: Partial<{ status: 'approved' | 'hidden'; verified_purchase: boolean }>
+  ): Promise<Review> {
+    const data = await apiRequest<ApiReviewRecord>(`/reviews/${encodeURIComponent(id)}/`, {
+      method: 'PATCH',
+      body: updates,
+    });
+    return mapApiReviewRecord(data);
+  },
+
+  async remove(id: string): Promise<void> {
+    await apiRequest(`/reviews/${encodeURIComponent(id)}/`, { method: 'DELETE' });
   },
 };

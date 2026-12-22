@@ -15,6 +15,7 @@ from accounts.models import UserProfile
 from categories.models import Category
 from coupons.models import Coupon
 from products.models import Product, ProductImage, ProductVariant
+from reviews.models import Review
 
 User = get_user_model()
 
@@ -274,6 +275,211 @@ SEED_PRODUCTS = [
         "colors": [("Core Black", "#111111")],
         "stock": 7,
     },
+    {
+        "sku": "SP-TR-1301",
+        "slug": "terra-ridge-trail-gtx",
+        "name": "Terra Ridge Trail GTX",
+        "subtitle": "All-weather rugged trail running shoe",
+        "description": "Engineered for wet rock, steep switchbacks, and loose gravel. Aggressive multi-directional lugs pair with a water-resistant ripstop upper and stone-guard toe bumper.",
+        "category": "running-shoes",
+        "sport": "outdoor",
+        "gender": "men",
+        "price": Decimal("148.00"),
+        "original_price": Decimal("185.00"),
+        "is_new": True,
+        "is_featured": True,
+        "is_trending": True,
+        "specs": [
+            "4.5 mm high-grip carbon rubber trail lugs",
+            "Water-repellent ballistic ripstop upper",
+            "Rock-shield forefoot protection plate",
+            "Weight: 304 g (Men's size 9)",
+        ],
+        "image_url": "/src/assets/images/product_trail_runner_1797962661005.jpg",
+        "sizes": ["US 7", "US 8", "US 9", "US 10", "US 11", "US 12", "US 13"],
+        "colors": [("Obsidian / Olive", "#3B3F33"), ("Core Black", "#141414")],
+        "stock": 24,
+    },
+    {
+        "sku": "SP-FG-1402",
+        "slug": "striker-pro-fg-cleat",
+        "name": "Striker Pro FG Cleat",
+        "subtitle": "Firm-ground speed football boot",
+        "description": "Built for explosive first steps and clean ball strike. A matte molded synthetic upper hugs the foot while the sculpted optic-white stud plate bites firm grass pitches.",
+        "category": "lifestyle-sneakers",
+        "sport": "football",
+        "gender": "unisex",
+        "price": Decimal("165.00"),
+        "original_price": Decimal("210.00"),
+        "is_new": True,
+        "is_featured": True,
+        "is_trending": True,
+        "specs": [
+            "Textured micro-grip strike zone upper",
+            "Lightweight split-torsion firm-ground soleplate",
+            "Anatomical molded heel pods for lockdown",
+            "Weight: 208 g (Men's size 9)",
+        ],
+        "image_url": "/src/assets/images/product_football_cleat_1797962660789.jpg",
+        "sizes": ["US 6", "US 7", "US 8", "US 9", "US 10", "US 11", "US 12"],
+        "colors": [("Matte Black / White", "#111111"), ("Pure White / Black", "#EFEFEF")],
+        "stock": 15,
+    },
+    {
+        "sku": "SP-MH-1503",
+        "slug": "monolith-heavy-fleece-hoodie",
+        "name": "Monolith Heavy Fleece Hoodie",
+        "subtitle": "480 GSM oversized athletic pullover",
+        "description": "A structured studio-to-street fleece crafted from dense combed cotton. Drop shoulders, clean raglan seam geometry, and double-layered hood maintain shape wear after wear.",
+        "category": "sportswear",
+        "sport": "gym-training",
+        "gender": "unisex",
+        "price": Decimal("92.00"),
+        "original_price": Decimal("120.00"),
+        "is_new": True,
+        "is_featured": True,
+        "is_trending": True,
+        "specs": [
+            "480 GSM brushed heavyweight organic fleece",
+            "Matte metal-tipped tonal cotton drawcords",
+            "Ribbed high-recovery cuffs and hem",
+        ],
+        "image_url": "/src/assets/images/product_performance_hoodie_1797962659130.jpg",
+        "sizes": ["XS", "S", "M", "L", "XL"],
+        "colors": [("Charcoal Slate", "#3A3D42"), ("Core Black", "#111111"), ("Chalk Cream", "#EDEBE4")],
+        "stock": 38,
+    },
+    {
+        "sku": "SP-SS-1604",
+        "slug": "stealth-storm-track-jacket",
+        "name": "Stealth Storm Track Jacket",
+        "subtitle": "Seam-taped matte black shell jacket",
+        "description": "Cut for rain-soaked warm-ups and wind-swept commutes. Matte waterproof taped seams, concealed zip pockets, and articulated raglan sleeves deliver quiet architectural protection.",
+        "category": "sportswear",
+        "sport": "running",
+        "gender": "men",
+        "price": Decimal("128.00"),
+        "original_price": Decimal("165.00"),
+        "is_new": True,
+        "is_featured": True,
+        "is_trending": False,
+        "specs": [
+            "3-layer windproof & water-repellent technical weave",
+            "Contrast-free matte taped shoulder and side seams",
+            "Two-way storm-flap front zipper",
+        ],
+        "image_url": "/src/assets/images/product_track_jacket_black_1797962660860.jpg",
+        "sizes": ["XS", "S", "M", "L", "XL"],
+        "colors": [("Matte Black", "#141414"), ("Alpine Slate", "#4B6B82")],
+        "stock": 21,
+    },
+    {
+        "sku": "SP-TB-1705",
+        "slug": "transit-ballistic-pack-28l",
+        "name": "Transit Ballistic Pack 28L",
+        "subtitle": "Structured technical gym & travel backpack",
+        "description": "Built from abrasion-resistant ballistic nylon with waterproof coated zippers, anodized metal compression buckles, a padded 16\" laptop sleeve, and quick-access bottle holster.",
+        "category": "accessories",
+        "sport": "outdoor",
+        "gender": "unisex",
+        "price": Decimal("84.00"),
+        "original_price": Decimal("115.00"),
+        "is_new": True,
+        "is_featured": True,
+        "is_trending": True,
+        "specs": [
+            "28-liter split compartment gym & office layout",
+            "Water-resistant coated YKK zippers",
+            "Contoured breathable air-mesh back panel",
+        ],
+        "image_url": "/src/assets/images/product_training_backpack_1797962662603.jpg",
+        "sizes": ["One Size"],
+        "colors": [("Core Black", "#111111"), ("Graphite Grey", "#4A4D52")],
+        "stock": 27,
+    },
+    {
+        "sku": "SP-CG-1806",
+        "slug": "core-home-gym-essential-kit",
+        "name": "Core Home Gym Essential Kit",
+        "subtitle": "5-piece matte black training equipment set",
+        "description": "Everything needed for high-output strength and conditioning at home or the park. Includes a pair of hex dumbbells, steel speed jump rope, insulated bottle, cotton wrist wraps, and high-density mat.",
+        "category": "accessories",
+        "sport": "gym-training",
+        "gender": "unisex",
+        "price": Decimal("118.00"),
+        "original_price": Decimal("160.00"),
+        "is_new": True,
+        "is_featured": True,
+        "is_trending": True,
+        "specs": [
+            "2 x rubber-coated hex dumbbells with knurled steel grip",
+            "Ball-bearing braided steel speed jump rope",
+            "750 ml double-wall insulated stainless bottle",
+            "High-density 6 mm exercise mat & heavy wrist wraps",
+        ],
+        "image_url": "/src/assets/images/product_sport_mat_gear_1797962663261.jpg",
+        "sizes": ["One Size"],
+        "colors": [("Matte Black", "#141414")],
+        "stock": 11,
+    },
+    {
+        "sku": "SP-HT-1907",
+        "slug": "horizon-everyday-trail-women",
+        "name": "Horizon Trail Runner W",
+        "subtitle": "Lightweight cushioned women's trail shoe",
+        "description": "Tuned specifically for nimble off-road tempo miles. Breathable ripstop upper wraps securely over responsive cushioning and sure-footed multi-surface rubber.",
+        "category": "running-shoes",
+        "sport": "outdoor",
+        "gender": "women",
+        "price": Decimal("136.00"),
+        "original_price": Decimal("170.00"),
+        "is_new": True,
+        "is_featured": False,
+        "is_trending": False,
+        "specs": [
+            "Responsive dual-density midsole for mixed terrain",
+            "Reinforced gusseted tongue blocks trail debris",
+            "Weight: 268 g (Women's size 7)",
+        ],
+        "image_url": "/src/assets/images/product_trail_runner_1797962661005.jpg",
+        "sizes": ["US 5", "US 6", "US 7", "US 8", "US 9", "US 10"],
+        "colors": [("Obsidian / Olive", "#3B3F33"), ("Warm Taupe", "#8B7968")],
+        "stock": 6,
+    },
+    {
+        "sku": "SP-AT-2008",
+        "slug": "aero-thermal-training-hoodie",
+        "name": "Aero Thermal Training Hoodie",
+        "subtitle": "Breathable warm-up fleece layer",
+        "description": "Designed for crisp morning sessions and outdoor tracks. Brushed interior traps warmth while articulated underarm panels prevent overheating during intervals.",
+        "category": "training-clothes",
+        "sport": "gym-training",
+        "gender": "unisex",
+        "price": Decimal("78.00"),
+        "original_price": Decimal("105.00"),
+        "is_new": False,
+        "is_featured": False,
+        "is_trending": False,
+        "specs": [
+            "Brushed moisture-wicking thermal fleece",
+            "Hidden zip card pocket at lower seam",
+            "Minimalist athletic tapered fit",
+        ],
+        "image_url": "/src/assets/images/product_performance_hoodie_1797962659130.jpg",
+        "sizes": ["XS", "S", "M", "L", "XL"],
+        "colors": [("Charcoal Slate", "#3A3D42"), ("Matte Black", "#141414")],
+        "stock": 8,
+    },
+]
+
+SEED_REVIEWS = [
+    ("apex-retro-low", "david.k@example.com", "David", 5, "Unmatched suede quality and instant comfort", "Wore these straight out of the box for a full day walking downtown. The taupe tone pairs with literally everything."),
+    ("apex-retro-low", "maya.l@example.com", "Maya", 5, "True to size and super clean silhouette", "Love that the branding stays minimal and architectural. Gum sole grips really well in wet weather."),
+    ("velocity-carbon-pro", "liam.t@example.com", "Liam", 5, "Cut 4 minutes off my half marathon", "The rocker geometry and carbon snap feel effortless past kilometer 14. Breathable upper keeps feet cool."),
+    ("meridian-knit-track-jacket", "hanna.s@example.com", "Hanna", 5, "Heavyweight knit drapes beautifully", "Way thicker than normal track jackets. The chalk cream colorway looks elevated straight after the gym."),
+    ("terra-ridge-trail-gtx", "samuel.d@example.com", "Samuel", 5, "Incredible grip on wet mountain trails", "Ran 14 km through muddy switchbacks and stayed locked down the entire descent. Ripstop upper cleans up easily."),
+    ("striker-pro-fg-cleat", "noah.b@example.com", "Noah", 5, "Featherlight touch and sharp traction", "Zero heel slip right out of the box. The black and white soleplate looks unreal under stadium lights."),
+    ("core-home-gym-essential-kit", "ruth.g@example.com", "Ruth", 5, "Complete home training setup in one box", "The jump rope bearings spin super smoothly and the insulated bottle keeps water cold through a full hour session."),
 ]
 
 
@@ -376,8 +582,38 @@ class Command(BaseCommand):
                 adm.save()
                 UserProfile.objects.get_or_create(user=adm, defaults={"club_points": 4850})
 
+            for prod_slug, email, first_name, rating, title, comment in SEED_REVIEWS:
+                product = Product.objects.filter(slug=prod_slug).first()
+                if not product:
+                    continue
+                username = email.split("@", 1)[0].replace(".", "")
+                reviewer, rev_created = User.objects.get_or_create(
+                    email=email,
+                    defaults={
+                        "username": username,
+                        "first_name": first_name,
+                        "role": "customer",
+                    },
+                )
+                if rev_created:
+                    reviewer.set_unusable_password()
+                    reviewer.save()
+                    UserProfile.objects.get_or_create(user=reviewer, defaults={"club_points": 320})
+                Review.objects.update_or_create(
+                    product=product,
+                    user=reviewer,
+                    defaults={
+                        "rating": rating,
+                        "title": title,
+                        "comment": comment,
+                        "verified_purchase": True,
+                        "status": "approved",
+                    },
+                )
+
         self.stdout.write(
             self.style.SUCCESS(
-                f"Seeded {len(SEED_CATEGORIES)} categories, {len(SEED_PRODUCTS)} products, and {len(SEED_COUPONS)} coupons."
+                f"Seeded {len(SEED_CATEGORIES)} categories, {len(SEED_PRODUCTS)} products, "
+                f"{len(SEED_COUPONS)} coupons, and {len(SEED_REVIEWS)} reviews."
             )
         )

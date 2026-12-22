@@ -75,3 +75,26 @@ CREATE TABLE IF NOT EXISTS orders (
 
 CREATE INDEX IF NOT EXISTS idx_orders_number ON orders(order_number);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+
+CREATE TABLE IF NOT EXISTS reviews (
+    id BIGSERIAL PRIMARY KEY,
+    product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL,
+    rating SMALLINT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    title VARCHAR(120) NOT NULL,
+    comment TEXT NOT NULL,
+    verified_purchase BOOLEAN DEFAULT FALSE,
+    status VARCHAR(16) NOT NULL DEFAULT 'approved' CHECK (status IN ('approved', 'hidden')),
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE (product_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS inventory_movements (
+    id BIGSERIAL PRIMARY KEY,
+    variant_id BIGINT NOT NULL REFERENCES product_variants(id) ON DELETE CASCADE,
+    delta INTEGER NOT NULL,
+    reason VARCHAR(24) NOT NULL CHECK (reason IN ('restock', 'order', 'return', 'adjustment')),
+    note VARCHAR(200) DEFAULT '',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+

@@ -78,3 +78,23 @@ class CouponsAPITests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_404_NOT_FOUND)
         self.assertFalse(res.data["valid"])
+
+    def test_invalid_subtotal_returns_400(self):
+        res = self.client.post(
+            "/api/coupons/validate/",
+            {"code": "SPORTIFY10", "subtotal": "not-a-number"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(res.data["valid"])
+
+    def test_coupon_crud_requires_admin(self):
+        list_res = self.client.get("/api/coupons/")
+        self.assertEqual(list_res.status_code, status.HTTP_401_UNAUTHORIZED)
+        create_res = self.client.post(
+            "/api/coupons/",
+            {"code": "VIP30", "discount_type": "percent", "value": "30.00", "min_subtotal": "50.00"},
+            format="json",
+        )
+        self.assertEqual(create_res.status_code, status.HTTP_401_UNAUTHORIZED)
+

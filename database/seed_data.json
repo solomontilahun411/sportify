@@ -8,14 +8,39 @@
     { "name": "Accessories", "slug": "accessories" }
   ],
   "coupons": [
-    { "code": "SPORTIFY10", "discount_type": "percent", "value": 10, "min_subtotal": 50 },
-    { "code": "WINTER20", "discount_type": "percent", "value": 20, "min_subtotal": 120 },
-    { "code": "FREESHIP", "discount_type": "shipping", "value": 0, "min_subtotal": 0 }
+    { "code": "SPORTIFY10", "discount_type": "percent", "value": 10, "min_subtotal": 50, "active": true },
+    { "code": "WINTER20", "discount_type": "percent", "value": 20, "min_subtotal": 120, "active": true },
+    { "code": "FREESHIP", "discount_type": "shipping", "value": 0, "min_subtotal": 0, "active": true }
   ],
   "sample_products": [
-    { "sku": "SP-AR-101", "slug": "apex-retro-low", "name": "Apex Retro Low", "price": 110, "original_price": 135, "sport": "outdoor", "gender": "unisex" },
-    { "sku": "SP-VC-204", "slug": "velocity-carbon-pro", "name": "Velocity Carbon Pro", "price": 180, "original_price": 240, "sport": "running", "gender": "men" },
-    { "sku": "SP-SC-309", "slug": "surge-court-xi", "name": "Surge Court XI", "price": 130, "original_price": 175, "sport": "basketball", "gender": "men" },
-    { "sku": "SP-MK-412", "slug": "meridian-knit-track-jacket", "name": "Meridian Knit Track Jacket", "price": 96, "original_price": 160, "sport": "gym-training", "gender": "women" }
+    { "sku": "SP-AR-101", "slug": "apex-retro-low", "name": "Apex Retro Low", "price": 110, "original_price": 135, "sport": "outdoor", "gender": "unisex", "category": "lifestyle-sneakers", "stock": 42 },
+    { "sku": "SP-VC-204", "slug": "velocity-carbon-pro", "name": "Velocity Carbon Pro", "price": 180, "original_price": 240, "sport": "running", "gender": "men", "category": "running-shoes", "stock": 28 },
+    { "sku": "SP-SC-309", "slug": "surge-court-xi", "name": "Surge Court XI", "price": 130, "original_price": 175, "sport": "basketball", "gender": "men", "category": "basketball-shoes", "stock": 19 },
+    { "sku": "SP-MK-412", "slug": "meridian-knit-track-jacket", "name": "Meridian Knit Track Jacket", "price": 96, "original_price": 160, "sport": "gym-training", "gender": "women", "category": "sportswear", "stock": 35 },
+    { "sku": "SP-ST-501", "slug": "stride-tempo-windbreaker", "name": "Stride Tempo Windbreaker", "price": 115, "original_price": 155, "sport": "running", "gender": "unisex", "category": "sportswear", "stock": 22 },
+    { "sku": "SP-IC-602", "slug": "ironcore-studio-trainer", "name": "Ironcore Studio Trainer", "price": 120, "original_price": 150, "sport": "gym-training", "gender": "women", "category": "training-clothes", "stock": 14 },
+    { "sku": "SP-AK-703", "slug": "apex-knit-wide-pant", "name": "Apex Knit Wide Pant", "price": 75, "original_price": 125, "sport": "gym-training", "gender": "unisex", "category": "sportswear", "stock": 40 },
+    { "sku": "SP-AJ-801", "slug": "aerostrike-junior-runner", "name": "AeroStrike Junior Runner", "price": 62, "original_price": 88, "sport": "running", "gender": "kids", "category": "running-shoes", "stock": 54 },
+    { "sku": "SP-PM-905", "slug": "pitchmaster-elite-trainer", "name": "Pitchmaster Turf Low", "price": 88, "original_price": 120, "sport": "football", "gender": "men", "category": "lifestyle-sneakers", "stock": 9 },
+    { "sku": "SP-BP-1002", "slug": "baseline-pro-court-shoe", "name": "Baseline Pro Court", "price": 138, "original_price": 165, "sport": "tennis", "gender": "unisex", "category": "basketball-shoes", "stock": 16 },
+    { "sku": "SP-ET-1104", "slug": "endurance-tech-kit", "name": "Endurance Compression Set", "price": 68, "original_price": 95, "sport": "gym-training", "gender": "women", "category": "training-clothes", "stock": 31 },
+    { "sku": "SP-AG-1201", "slug": "sportify-crew-grip-bag", "name": "Apex Utility Duffel 35L", "price": 54, "original_price": 90, "sport": "outdoor", "gender": "unisex", "category": "accessories", "stock": 7 },
+    { "sku": "SP-TR-1301", "slug": "terra-ridge-trail-gtx", "name": "Terra Ridge Trail GTX", "price": 148, "original_price": 185, "sport": "outdoor", "gender": "men", "category": "running-shoes", "stock": 24 },
+    { "sku": "SP-FG-1402", "slug": "striker-pro-fg-cleat", "name": "Striker Pro FG Cleat", "price": 165, "original_price": 210, "sport": "football", "gender": "unisex", "category": "lifestyle-sneakers", "stock": 15 },
+    { "sku": "SP-MH-1503", "slug": "monolith-heavy-fleece-hoodie", "name": "Monolith Heavy Fleece Hoodie", "price": 92, "original_price": 120, "sport": "gym-training", "gender": "unisex", "category": "sportswear", "stock": 38 },
+    { "sku": "SP-SS-1604", "slug": "stealth-storm-track-jacket", "name": "Stealth Storm Track Jacket", "price": 128, "original_price": 165, "sport": "running", "gender": "men", "category": "sportswear", "stock": 21 },
+    { "sku": "SP-TB-1705", "slug": "transit-ballistic-pack-28l", "name": "Transit Ballistic Pack 28L", "price": 84, "original_price": 115, "sport": "outdoor", "gender": "unisex", "category": "accessories", "stock": 27 },
+    { "sku": "SP-CG-1806", "slug": "core-home-gym-essential-kit", "name": "Core Home Gym Essential Kit", "price": 118, "original_price": 160, "sport": "gym-training", "gender": "unisex", "category": "accessories", "stock": 11 },
+    { "sku": "SP-HT-1907", "slug": "horizon-everyday-trail-women", "name": "Horizon Trail Runner W", "price": 136, "original_price": 170, "sport": "outdoor", "gender": "women", "category": "running-shoes", "stock": 6 },
+    { "sku": "SP-AT-2008", "slug": "aero-thermal-training-hoodie", "name": "Aero Thermal Training Hoodie", "price": 78, "original_price": 105, "sport": "gym-training", "gender": "unisex", "category": "training-clothes", "stock": 8 }
+  ],
+  "sample_reviews": [
+    { "product_slug": "apex-retro-low", "author": "David K.", "rating": 5, "title": "Unmatched suede quality and instant comfort", "comment": "Wore these straight out of the box for a full day walking downtown. The taupe tone pairs with literally everything.", "verified_purchase": true, "status": "approved" },
+    { "product_slug": "apex-retro-low", "author": "Maya L.", "rating": 5, "title": "True to size and super clean silhouette", "comment": "Love that the branding stays minimal and architectural. Gum sole grips really well in wet weather.", "verified_purchase": true, "status": "approved" },
+    { "product_slug": "velocity-carbon-pro", "author": "Liam T.", "rating": 5, "title": "Cut 4 minutes off my half marathon", "comment": "The rocker geometry and carbon snap feel effortless past kilometer 14. Breathable upper keeps feet cool.", "verified_purchase": true, "status": "approved" },
+    { "product_slug": "meridian-knit-track-jacket", "author": "Hanna S.", "rating": 5, "title": "Heavyweight knit drapes beautifully", "comment": "Way thicker than normal track jackets. The chalk cream colorway looks elevated straight after the gym.", "verified_purchase": true, "status": "approved" },
+    { "product_slug": "terra-ridge-trail-gtx", "author": "Samuel D.", "rating": 5, "title": "Incredible grip on wet mountain trails", "comment": "Ran 14 km through muddy switchbacks and stayed locked down the entire descent. Ripstop upper cleans up easily.", "verified_purchase": true, "status": "approved" },
+    { "product_slug": "striker-pro-fg-cleat", "author": "Noah B.", "rating": 5, "title": "Featherlight touch and sharp traction", "comment": "Zero heel slip right out of the box. The black and white soleplate looks unreal under stadium lights.", "verified_purchase": true, "status": "approved" },
+    { "product_slug": "core-home-gym-essential-kit", "author": "Ruth G.", "rating": 5, "title": "Complete home training setup in one box", "comment": "The jump rope bearings spin super smoothly and the insulated bottle keeps water cold through a full hour session.", "verified_purchase": true, "status": "approved" }
   ]
 }
