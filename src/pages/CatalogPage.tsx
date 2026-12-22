@@ -4,6 +4,7 @@ import { SlidersHorizontal, X, ChevronLeft, ChevronRight, Search } from 'lucide-
 import { ProductCard } from '../components/ProductCard';
 import { useStore } from '../context/StoreContext';
 import type { Gender, ProductCategory, SportSlug } from '../types/store';
+import { extractCatalogFacets } from '../utils/storeAnalytics';
 
 const CATEGORIES: { value: ProductCategory; label: string }[] = [
   { value: 'running-shoes', label: 'Running Shoes' },
@@ -30,14 +31,14 @@ const GENDERS: { value: Gender; label: string }[] = [
   { value: 'unisex', label: 'Unisex' },
 ];
 
-const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'US 7', 'US 8', 'US 9', 'US 10', 'US 11', 'US 12'];
-const COLOR_KEYWORDS = ['Black', 'White', 'Taupe', 'Cobalt', 'Cream', 'Grey', 'Slate', 'Charcoal'];
 const PAGE_SIZE = 8;
 
 export const CatalogPage: React.FC = () => {
   const { products } = useStore();
   const [searchParams, setSearchParams] = useSearchParams();
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const facets = useMemo(() => extractCatalogFacets(products), [products]);
 
   const q = searchParams.get('q') ?? '';
   const gender = searchParams.get('gender') ?? '';
@@ -69,7 +70,8 @@ export const CatalogPage: React.FC = () => {
     const qLower = q.trim().toLowerCase();
     const list = products.filter((p) => {
       if (qLower) {
-        const hay = `${p.name} ${p.subtitle} ${p.categoryLabel} ${p.sportLabel} ${p.description}`.toLowerCase();
+        const colorsText = p.colors.map((c) => c.name).join(' ');
+        const hay = `${p.name} ${p.subtitle} ${p.categoryLabel} ${p.sportLabel} ${p.sku} ${colorsText} ${p.description}`.toLowerCase();
         if (!hay.includes(qLower)) return false;
       }
       if (gender && p.gender !== gender && p.gender !== 'unisex') return false;
@@ -112,6 +114,31 @@ export const CatalogPage: React.FC = () => {
   const paginated = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   const hasFilters = Boolean(q || gender || category || sport || size || color || saleOnly || maxPrice < 250);
+
+  const activeChips: { key: string; label: string }[] = [];
+  if (q) activeChips.push({ key: 'q', label: `Search: "${q}"` });
+  if (gender) {
+    activeChips.push({
+      key: 'gender',
+      label: GENDERS.find((g) => g.value === gender)?.label ?? gender,
+    });
+  }
+  if (category) {
+    activeChips.push({
+      key: 'category',
+      label: CATEGORIES.find((c) => c.value === category)?.label ?? category,
+    });
+  }
+  if (sport) {
+    activeChips.push({
+      key: 'sport',
+      label: SPORTS.find((s) => s.value === sport)?.label ?? sport,
+    });
+  }
+  if (size) activeChips.push({ key: 'size', label: `Size: ${size}` });
+  if (color) activeChips.push({ key: 'color', label: `Color: ${color}` });
+  if (saleOnly) activeChips.push({ key: 'sale', label: 'On Sale' });
+  if (maxPrice < 250) activeChips.push({ key: 'maxPrice', label: `Up to $${maxPrice}` });
 
   const headingTitle = saleOnly
     ? 'End of Year Sale'
@@ -213,18 +240,30 @@ export const CatalogPage: React.FC = () => {
 
       {/* Size */}
       <div className="border-t border-[#EFEFEF] pt-6">
-        <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-black mb-3">Size</h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-black">Size</h3>
+          {size && (
+            <button
+              type="button"
+              onClick={() => updateParam('size', '')}
+              className="text-[11px] text-[#666666] hover:text-black underline cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
+        </div>
         <div className="grid grid-cols-3 gap-1.5">
-          {SIZES.map((sz) => (
+          {facets.sizes.map((sz) => (
             <button
               key={sz}
               type="button"
               onClick={() => updateParam('size', size === sz ? '' : sz)}
-              className={`border py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`border py-1.5 px-1 text-xs font-medium transition-colors cursor-pointer truncate ${
                 size === sz
                   ? 'border-black bg-black text-white'
                   : 'border-[#D4D4D4] text-[#333333] hover:border-black'
               }`}
+              title={sz}
             >
               {sz}
             </button>
@@ -234,9 +273,20 @@ export const CatalogPage: React.FC = () => {
 
       {/* Color */}
       <div className="border-t border-[#EFEFEF] pt-6">
-        <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-black mb-3">Color</h3>
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="text-xs font-bold uppercase tracking-[0.12em] text-black">Color</h3>
+          {color && (
+            <button
+              type="button"
+              onClick={() => updateParam('color', '')}
+              className="text-[11px] text-[#666666] hover:text-black underline cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
+        </div>
         <div className="flex flex-wrap gap-1.5">
-          {COLOR_KEYWORDS.map((ck) => (
+          {facets.colors.map((ck) => (
             <button
               key={ck}
               type="button"
@@ -336,6 +386,29 @@ export const CatalogPage: React.FC = () => {
         <aside className="hidden lg:block">{FilterPanel}</aside>
 
         <div>
+          {activeChips.length > 0 && (
+            <div className="mb-6 flex flex-wrap items-center gap-2 border-b border-[#EFEFEF] pb-4">
+              {activeChips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  onClick={() => updateParam(chip.key, '')}
+                  className="inline-flex items-center gap-1.5 border border-[#111111] bg-[#F5F5F5] px-2.5 py-1 text-xs font-semibold text-black hover:bg-black hover:text-white transition-colors cursor-pointer"
+                >
+                  <span>{chip.label}</span>
+                  <X className="h-3 w-3" />
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={clearAll}
+                className="ml-1 text-xs font-semibold text-[#666666] underline underline-offset-4 hover:text-black cursor-pointer"
+              >
+                Clear all
+              </button>
+            </div>
+          )}
+
           {paginated.length === 0 ? (
             <div className="flex flex-col items-center justify-center border border-[#E5E5E5] bg-[#F5F5F5] px-6 py-20 text-center">
               <p className="font-display text-3xl font-bold uppercase text-black">

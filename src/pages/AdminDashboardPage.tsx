@@ -14,25 +14,21 @@ import {
   Tag,
   MessageSquare,
 } from 'lucide-react';
+import { AnalyticsTab } from '../components/admin/AnalyticsTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
+import { CustomersTab } from '../components/admin/CustomersTab';
 import { InventoryTab } from '../components/admin/InventoryTab';
+import { OrdersTab } from '../components/admin/OrdersTab';
 import { ReviewsTab } from '../components/admin/ReviewsTab';
+import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { ASSETS } from '../data/catalogData';
-import type { Gender, OrderStatus, Product, ProductCategory, SportSlug } from '../types/store';
+import type { Gender, Order, OrderStatus, Product, ProductCategory, SportSlug } from '../types/store';
 import { LOW_STOCK_THRESHOLD } from '../utils/storeLogic';
 
 type AdminTab = 'overview' | 'products' | 'inventory' | 'orders' | 'coupons' | 'reviews' | 'customers';
-
-const ORDER_STATUSES: OrderStatus[] = [
-  'Pending Payment',
-  'Processing',
-  'Shipped',
-  'Delivered',
-  'Cancelled',
-];
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, allUsers, login } = useAuth();
@@ -42,6 +38,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
+  const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
 
   // Form state for add/edit product
   const [name, setName] = useState('');
@@ -55,22 +52,8 @@ export const AdminDashboardPage: React.FC = () => {
   const [image, setImage] = useState(ASSETS.runningShoe);
 
   const metrics = useMemo(() => {
-    const totalSales = orders
-      .filter((o) => o.status !== 'Cancelled')
-      .reduce((sum, o) => sum + o.total, 0);
     const lowStock = products.filter((p) => p.stock <= LOW_STOCK_THRESHOLD).length;
-    const avgOrder = orders.length ? totalSales / orders.length : 0;
-    return { totalSales, totalOrders: orders.length, lowStock, avgOrder };
-  }, [orders, products]);
-
-  const categoryRevenue = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const p of products) {
-      map.set(p.categoryLabel, (map.get(p.categoryLabel) ?? 0) + p.price * Math.max(1, 20 - Math.min(18, p.stock)));
-    }
-    const entries = Array.from(map.entries()).map(([label, value]) => ({ label, value }));
-    const max = Math.max(1, ...entries.map((e) => e.value));
-    return entries.map((e) => ({ ...e, pct: Math.round((e.value / max) * 100) }));
+    return { lowStock };
   }, [products]);
 
   const openAddModal = () => {
@@ -215,7 +198,12 @@ export const AdminDashboardPage: React.FC = () => {
   }
 
   return (
-    <main className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10">
+    <>
+      <main
+        className={`mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10 ${
+          invoiceOrder ? 'print:hidden' : ''
+        }`}
+      >
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E5E5] pb-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#467867]">
@@ -278,63 +266,7 @@ export const AdminDashboardPage: React.FC = () => {
 
       {/* Tab Content */}
       <div className="mt-8">
-        {tab === 'overview' && (
-          <div className="space-y-8">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <div className="bg-[#F5F5F5] p-6">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#666666]">
-                  Total Sales
-                </p>
-                <p className="mt-2 font-display text-4xl font-extrabold text-black tabular-nums">
-                  ${metrics.totalSales.toFixed(0)}
-                </p>
-              </div>
-              <div className="bg-[#F5F5F5] p-6">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#666666]">
-                  Total Orders
-                </p>
-                <p className="mt-2 font-display text-4xl font-extrabold text-black tabular-nums">
-                  {metrics.totalOrders}
-                </p>
-              </div>
-              <div className="bg-[#F5F5F5] p-6">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#666666]">
-                  Avg Order Value
-                </p>
-                <p className="mt-2 font-display text-4xl font-extrabold text-black tabular-nums">
-                  ${metrics.avgOrder.toFixed(0)}
-                </p>
-              </div>
-              <div className="bg-[#F5F5F5] p-6">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#666666]">
-                  Low Stock SKUs
-                </p>
-                <p className="mt-2 font-display text-4xl font-extrabold text-black tabular-nums">
-                  {metrics.lowStock}
-                </p>
-              </div>
-            </div>
-
-            <div className="border border-[#E5E5E5] p-6">
-              <h2 className="font-display text-2xl font-bold uppercase text-black mb-5">
-                Sales Index by Category
-              </h2>
-              <div className="space-y-4">
-                {categoryRevenue.map((row) => (
-                  <div key={row.label} className="space-y-1.5">
-                    <div className="flex justify-between text-xs font-semibold text-black tabular-nums">
-                      <span>{row.label}</span>
-                      <span>${row.value.toLocaleString()}</span>
-                    </div>
-                    <div className="h-2.5 w-full bg-[#EFEFEF]">
-                      <div className="h-full bg-black transition-all" style={{ width: `${row.pct}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+        {tab === 'overview' && <AnalyticsTab products={products} orders={orders} />}
 
         {tab === 'products' && (
           <div className="overflow-x-auto border border-[#E5E5E5]">
@@ -399,45 +331,11 @@ export const AdminDashboardPage: React.FC = () => {
         )}
 
         {tab === 'orders' && (
-          <div className="overflow-x-auto border border-[#E5E5E5]">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-black">
-                <tr>
-                  <th className="px-4 py-3">Order ID</th>
-                  <th className="px-4 py-3">Customer</th>
-                  <th className="px-4 py-3">Payment</th>
-                  <th className="px-4 py-3">Total</th>
-                  <th className="px-4 py-3">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EFEFEF]">
-                {orders.map((order) => (
-                  <tr key={order.id}>
-                    <td className="px-4 py-3 font-bold tabular-nums">{order.id}</td>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-black">{order.customerName}</p>
-                      <p className="text-xs text-[#666666]">{order.customerEmail}</p>
-                    </td>
-                    <td className="px-4 py-3 text-xs text-[#555555]">{order.paymentStatus}</td>
-                    <td className="px-4 py-3 font-semibold tabular-nums">${order.total.toFixed(2)}</td>
-                    <td className="px-4 py-3">
-                      <select
-                        value={order.status}
-                        onChange={(e) => updateOrderStatus(order.id, e.target.value as OrderStatus)}
-                        className="h-9 border border-[#D4D4D4] bg-white px-2 text-xs font-semibold outline-none focus:border-black cursor-pointer"
-                      >
-                        {ORDER_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <OrdersTab
+            orders={orders}
+            onUpdateStatus={(orderId, status: OrderStatus) => updateOrderStatus(orderId, status)}
+            onOpenInvoice={(order) => setInvoiceOrder(order)}
+          />
         )}
 
         {tab === 'inventory' && <InventoryTab />}
@@ -447,34 +345,11 @@ export const AdminDashboardPage: React.FC = () => {
         {tab === 'reviews' && <ReviewsTab />}
 
         {tab === 'customers' && (
-          <div className="overflow-x-auto border border-[#E5E5E5]">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-[#F5F5F5] text-xs font-bold uppercase tracking-wider text-black">
-                <tr>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Email</th>
-                  <th className="px-4 py-3">Role</th>
-                  <th className="px-4 py-3">Member Since</th>
-                  <th className="px-4 py-3 text-right">Club Points</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EFEFEF]">
-                {allUsers.map((u) => (
-                  <tr key={u.id}>
-                    <td className="px-4 py-3 font-semibold text-black">
-                      {u.firstName} {u.lastName}
-                    </td>
-                    <td className="px-4 py-3 text-[#444444]">{u.email}</td>
-                    <td className="px-4 py-3 text-xs uppercase font-semibold">{u.role}</td>
-                    <td className="px-4 py-3 text-xs text-[#666666] tabular-nums">{u.memberSince}</td>
-                    <td className="px-4 py-3 text-right font-semibold tabular-nums">
-                      {u.clubPoints.toLocaleString()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <CustomersTab
+            users={allUsers}
+            orders={orders}
+            onOpenInvoice={(order) => setInvoiceOrder(order)}
+          />
         )}
       </div>
 
@@ -644,6 +519,8 @@ export const AdminDashboardPage: React.FC = () => {
           </form>
         </div>
       )}
-    </main>
+      </main>
+      <OrderInvoiceModal order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
+    </>
   );
 };
