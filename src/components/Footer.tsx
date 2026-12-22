@@ -77,7 +77,7 @@ export const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="mt-auto w-full">
+    <footer className="mt-auto w-full print:hidden">
       {/* Membership & Newsletter CTA Band (echoing reference slate-pine band) */}
       <section className="w-full bg-[#467867] text-white">
         <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 px-6 py-9 md:flex-row">
