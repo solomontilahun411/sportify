@@ -57,6 +57,7 @@ export interface Review {
   title: string;
   comment: string;
   verified: boolean;
+  status?: 'approved' | 'hidden';
   createdAt: string;
 }
 
@@ -139,6 +140,7 @@ export interface Coupon {
   value: number;
   minSubtotal: number;
   description: string;
+  active?: boolean;
 }
 
 export interface EditorialArticle {

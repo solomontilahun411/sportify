@@ -1,15 +1,22 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { INITIAL_ORDERS, INITIAL_PRODUCTS, INITIAL_REVIEWS } from '../data/catalogData';
+import { COUPONS, INITIAL_ORDERS, INITIAL_PRODUCTS, INITIAL_REVIEWS } from '../data/catalogData';
 import { getAccessToken, isApiEnabled } from '../services/api';
 import { orderService } from '../services/orderService';
 import { productService } from '../services/productService';
 import { reviewService } from '../services/reviewService';
-import type { Order, OrderStatus, Product, Review, ToastMessage } from '../types/store';
+import type { Coupon, Order, OrderStatus, Product, Review, ToastMessage } from '../types/store';
+import {
+  adjustStockQuantity,
+  computeProductRating,
+  mergeSeedProducts,
+  normalizeCouponCode,
+} from '../utils/storeLogic';
 
 interface StoreContextValue {
   products: Product[];
   orders: Order[];
   reviews: Review[];
+  coupons: Coupon[];
   newsletterEmails: string[];
   toasts: ToastMessage[];
   dataSource: 'api' | 'local';
@@ -19,12 +26,20 @@ interface StoreContextValue {
   addProduct: (product: Omit<Product, 'id' | 'createdAt' | 'rating' | 'reviewCount'>) => Product;
   updateProduct: (id: string, updates: Partial<Product>) => void;
   deleteProduct: (id: string) => void;
+  adjustProductStock: (id: string, delta: number) => void;
+  setProductStock: (id: string, stock: number) => void;
   createOrder: (order: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => Order;
   createOrderAsync: (order: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => Promise<Order>;
   updateOrderStatus: (id: string, status: OrderStatus) => void;
   addReview: (review: Omit<Review, 'id' | 'createdAt' | 'verified'>) => Review;
   addReviewAsync: (review: Omit<Review, 'id' | 'createdAt' | 'verified'>) => Promise<Review>;
+  toggleReviewStatus: (id: string) => void;
+  toggleReviewVerified: (id: string) => void;
+  deleteReview: (id: string) => void;
   loadProductReviews: (productId: string) => Promise<void>;
+  addCoupon: (coupon: Coupon) => { ok: boolean; message: string };
+  toggleCouponActive: (code: string) => void;
+  deleteCoupon: (code: string) => void;
   subscribeNewsletter: (email: string) => { ok: boolean; message: string };
 }
 
@@ -34,6 +49,7 @@ const STORAGE_KEYS = {
   products: 'sportify_products_v1',
   orders: 'sportify_orders_v1',
   reviews: 'sportify_reviews_v1',
+  coupons: 'sportify_coupons_v1',
   newsletter: 'sportify_newsletter_v1',
 };
 
@@ -47,9 +63,23 @@ function loadJson<T>(key: string, fallback: T): T {
 }
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [products, setProducts] = useState<Product[]>(() => loadJson(STORAGE_KEYS.products, INITIAL_PRODUCTS));
+  const [products, setProducts] = useState<Product[]>(() => {
+    const saved = loadJson<Product[]>(STORAGE_KEYS.products, INITIAL_PRODUCTS);
+    return mergeSeedProducts(saved, INITIAL_PRODUCTS);
+  });
   const [orders, setOrders] = useState<Order[]>(() => loadJson(STORAGE_KEYS.orders, INITIAL_ORDERS));
-  const [reviews, setReviews] = useState<Review[]>(() => loadJson(STORAGE_KEYS.reviews, INITIAL_REVIEWS));
+  const [reviews, setReviews] = useState<Review[]>(() => {
+    const saved = loadJson<Review[]>(STORAGE_KEYS.reviews, INITIAL_REVIEWS);
+    const existingIds = new Set(saved.map((r) => r.id));
+    const additions = INITIAL_REVIEWS.filter((r) => !existingIds.has(r.id));
+    return additions.length > 0 ? [...saved, ...additions] : saved;
+  });
+  const [coupons, setCoupons] = useState<Coupon[]>(() =>
+    loadJson<Coupon[]>(STORAGE_KEYS.coupons, COUPONS).map((c) => ({
+      ...c,
+      active: c.active !== false,
+    }))
+  );
   const [newsletterEmails, setNewsletterEmails] = useState<string[]>(() =>
     loadJson(STORAGE_KEYS.newsletter, [])
   );
@@ -122,6 +152,14 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     try {
+      localStorage.setItem(STORAGE_KEYS.coupons, JSON.stringify(coupons));
+    } catch {
+      // ignore storage errors
+    }
+  }, [coupons]);
+
+  useEffect(() => {
+    try {
       localStorage.setItem(STORAGE_KEYS.newsletter, JSON.stringify(newsletterEmails));
     } catch {
       // ignore storage errors
@@ -139,6 +177,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       window.setTimeout(() => removeToast(id), 3400);
     },
     [removeToast]
+  );
+
+  const syncProductRatingFromReviews = useCallback(
+    (productId: string, nextReviews: Review[]) => {
+      setProducts((prev) =>
+        prev.map((p) => {
+          if (p.id !== productId) return p;
+          const seed = INITIAL_PRODUCTS.find((s) => s.id === productId);
+          const { rating, reviewCount } = computeProductRating(
+            nextReviews,
+            productId,
+            seed?.rating ?? p.rating,
+            seed?.reviewCount ?? 0
+          );
+          return { ...p, rating, reviewCount };
+        })
+      );
+    },
+    []
   );
 
   const addProduct = useCallback(
@@ -161,6 +218,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (id: string, updates: Partial<Product>) => {
       setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)));
       addToast('Product updated');
+    },
+    [addToast]
+  );
+
+  const adjustProductStock = useCallback(
+    (id: string, delta: number) => {
+      setProducts((prev) =>
+        prev.map((p) => (p.id === id ? { ...p, stock: adjustStockQuantity(p.stock, delta) } : p))
+      );
+      addToast(delta >= 0 ? `Restocked +${delta} units` : `Adjusted stock by ${delta}`);
+    },
+    [addToast]
+  );
+
+  const setProductStock = useCallback(
+    (id: string, stock: number) => {
+      const safeStock = Math.max(0, Math.floor(Number.isFinite(stock) ? stock : 0));
+      setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, stock: safeStock } : p)));
+      addToast(`Stock updated to ${safeStock} units`);
     },
     [addToast]
   );
@@ -189,7 +265,6 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         trackingNumber: `SPX-${Math.floor(88291200 + Math.random() * 9000)}`,
       };
       setOrders((prev) => [newOrder, ...prev]);
-      // Decrement product inventory safely
       setProducts((prev) =>
         prev.map((prod) => {
           const orderedQty = newOrder.items
@@ -244,24 +319,17 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         id: `rev-${Date.now()}`,
         createdAt: new Date().toISOString().slice(0, 10),
         verified: true,
+        status: 'approved',
       };
-      setReviews((prev) => [newReview, ...prev]);
-      setProducts((prev) =>
-        prev.map((p) => {
-          if (p.id !== reviewData.productId) return p;
-          const totalRating = p.rating * p.reviewCount + reviewData.rating;
-          const nextCount = p.reviewCount + 1;
-          return {
-            ...p,
-            reviewCount: nextCount,
-            rating: Number((totalRating / nextCount).toFixed(1)),
-          };
-        })
-      );
+      setReviews((prev) => {
+        const next = [newReview, ...prev];
+        syncProductRatingFromReviews(reviewData.productId, next);
+        return next;
+      });
       addToast('Thank you for reviewing this product');
       return newReview;
     },
-    [addToast]
+    [addToast, syncProductRatingFromReviews]
   );
 
   const addReviewAsync = useCallback(
@@ -286,6 +354,46 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [addReview, addToast]
   );
 
+  const toggleReviewStatus = useCallback(
+    (id: string) => {
+      setReviews((prev) => {
+        const target = prev.find((r) => r.id === id);
+        if (!target) return prev;
+        const nextStatus: Review['status'] = target.status === 'hidden' ? 'approved' : 'hidden';
+        const next = prev.map((r) => (r.id === id ? { ...r, status: nextStatus } : r));
+        syncProductRatingFromReviews(target.productId, next);
+        addToast(nextStatus === 'approved' ? 'Review published' : 'Review hidden from storefront', 'info');
+        return next;
+      });
+    },
+    [addToast, syncProductRatingFromReviews]
+  );
+
+  const toggleReviewVerified = useCallback(
+    (id: string) => {
+      setReviews((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, verified: !r.verified } : r))
+      );
+      addToast('Review verification updated', 'info');
+    },
+    [addToast]
+  );
+
+  const deleteReview = useCallback(
+    (id: string) => {
+      setReviews((prev) => {
+        const target = prev.find((r) => r.id === id);
+        const next = prev.filter((r) => r.id !== id);
+        if (target) {
+          syncProductRatingFromReviews(target.productId, next);
+        }
+        return next;
+      });
+      addToast('Review deleted', 'info');
+    },
+    [addToast, syncProductRatingFromReviews]
+  );
+
   const loadProductReviews = useCallback(async (productId: string) => {
     if (!isApiEnabled() || !/^\d+$/.test(productId)) return;
     try {
@@ -300,6 +408,47 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // keep local reviews
     }
   }, []);
+
+  const addCoupon = useCallback(
+    (coupon: Coupon) => {
+      const code = normalizeCouponCode(coupon.code);
+      if (!code || code.length < 3) {
+        return { ok: false, message: 'Promo code must be at least 3 characters.' };
+      }
+      if (coupons.some((c) => normalizeCouponCode(c.code) === code)) {
+        return { ok: false, message: `Promo code "${code}" already exists.` };
+      }
+      const nextCoupon: Coupon = {
+        ...coupon,
+        code,
+        value: coupon.type === 'shipping' ? 0 : Math.max(1, coupon.value),
+        minSubtotal: Math.max(0, coupon.minSubtotal),
+        active: coupon.active !== false,
+      };
+      setCoupons((prev) => [nextCoupon, ...prev]);
+      addToast(`Created promo code ${code}`);
+      return { ok: true, message: `Created promo code ${code}` };
+    },
+    [addToast, coupons]
+  );
+
+  const toggleCouponActive = useCallback(
+    (code: string) => {
+      setCoupons((prev) =>
+        prev.map((c) => (c.code === code ? { ...c, active: c.active === false } : c))
+      );
+      addToast(`Updated status for ${code}`, 'info');
+    },
+    [addToast]
+  );
+
+  const deleteCoupon = useCallback(
+    (code: string) => {
+      setCoupons((prev) => prev.filter((c) => c.code !== code));
+      addToast(`Deleted promo code ${code}`, 'info');
+    },
+    [addToast]
+  );
 
   const subscribeNewsletter = useCallback(
     (rawEmail: string) => {
@@ -324,6 +473,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         products,
         orders,
         reviews,
+        coupons,
         newsletterEmails,
         toasts,
         dataSource,
@@ -333,12 +483,20 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         addProduct,
         updateProduct,
         deleteProduct,
+        adjustProductStock,
+        setProductStock,
         createOrder,
         createOrderAsync,
         updateOrderStatus,
         addReview,
         addReviewAsync,
+        toggleReviewStatus,
+        toggleReviewVerified,
+        deleteReview,
         loadProductReviews,
+        addCoupon,
+        toggleCouponActive,
+        deleteCoupon,
         subscribeNewsletter,
       }}
     >

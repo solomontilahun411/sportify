@@ -7,14 +7,17 @@ import {
   Minus,
   Plus,
   RotateCcw,
+  Ruler,
   Star,
   Truck,
 } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { SafeImage } from '../components/SafeImage';
+import { SizeGuideModal } from '../components/SizeGuideModal';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
+import { getSizeGuideTabForProduct } from '../utils/storeLogic';
 
 export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -34,6 +37,14 @@ export const ProductDetailPage: React.FC = () => {
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
+  const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+
+  useEffect(() => {
+    setSelectedImg(0);
+    setSelectedColor('');
+    setSelectedSize('');
+    setQuantity(1);
+  }, [slug]);
 
   const [reviewName, setReviewName] = useState(user ? `${user.firstName} ${user.lastName}` : '');
   const [reviewTitle, setReviewTitle] = useState('');
@@ -42,7 +53,10 @@ export const ProductDetailPage: React.FC = () => {
   const [reviewError, setReviewError] = useState('');
 
   const productReviews = useMemo(
-    () => (product ? reviews.filter((r) => r.productId === product.id) : []),
+    () =>
+      product
+        ? reviews.filter((r) => r.productId === product.id && r.status !== 'hidden')
+        : [],
     [product, reviews]
   );
 
@@ -217,15 +231,25 @@ export const ProductDetailPage: React.FC = () => {
 
           {/* Size Selector */}
           <div className="mt-7">
-            <div className="flex items-center justify-between mb-2.5">
+            <div className="flex items-center justify-between gap-2 mb-2.5">
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-black">Select Size</p>
-              <span className="text-xs text-[#666666] tabular-nums">
-                {product.stock > 10
-                  ? 'In stock'
-                  : product.stock > 0
-                    ? `Only ${product.stock} left`
-                    : 'Out of stock'}
-              </span>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setSizeGuideOpen(true)}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-black underline underline-offset-4 hover:opacity-70 cursor-pointer"
+                >
+                  <Ruler className="h-3.5 w-3.5" />
+                  <span>Size Guide</span>
+                </button>
+                <span className="text-xs text-[#666666] tabular-nums">
+                  {product.stock > 10
+                    ? 'In stock'
+                    : product.stock > 0
+                      ? `Only ${product.stock} left`
+                      : 'Out of stock'}
+                </span>
+              </div>
             </div>
             <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
               {product.sizes.map((sz) => {
@@ -352,7 +376,8 @@ export const ProductDetailPage: React.FC = () => {
                     <h3 className="mt-2 text-sm font-bold text-[#111111]">{rev.title}</h3>
                     <p className="mt-1 text-sm text-[#444444] leading-relaxed">{rev.comment}</p>
                     <p className="mt-2 text-xs text-[#767677]">
-                      {rev.authorName} · Verified Buyer
+                      {rev.authorName}
+                      {rev.verified ? ' · Verified Buyer' : ''}
                     </p>
                   </li>
                 ))}
@@ -455,6 +480,11 @@ export const ProductDetailPage: React.FC = () => {
           </div>
         </section>
       )}
+      <SizeGuideModal
+        isOpen={sizeGuideOpen}
+        onClose={() => setSizeGuideOpen(false)}
+        initialTab={getSizeGuideTabForProduct(product.category, product.gender)}
+      />
     </main>
   );
 };

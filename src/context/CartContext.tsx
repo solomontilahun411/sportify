@@ -1,8 +1,8 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { COUPONS } from '../data/catalogData';
 import { isApiEnabled } from '../services/api';
 import { orderService } from '../services/orderService';
 import type { CartItem, Coupon, DeliveryMethod, Product } from '../types/store';
+import { calculateCouponDiscount, validateCoupon } from '../utils/storeLogic';
 import { useStore } from './StoreContext';
 
 interface CartContextValue {
@@ -46,7 +46,7 @@ function loadCart(): CartItem[] {
 }
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { addToast } = useStore();
+  const { addToast, coupons } = useStore();
   const [items, setItems] = useState<CartItem[]>(loadCart);
   const [isOpen, setIsOpen] = useState(false);
   const [coupon, setCoupon] = useState<Coupon | null>(null);
@@ -138,22 +138,15 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const applyCoupon = useCallback(
     (rawCode: string) => {
-      const code = rawCode.trim().toUpperCase();
-      const found = COUPONS.find((c) => c.code === code);
-      if (!found) {
-        return { ok: false, message: 'Invalid promo code. Try SPORTIFY10 or WINTER20.' };
+      const res = validateCoupon(coupons, rawCode, subtotal);
+      if (!res.ok) {
+        return { ok: false, message: res.message };
       }
-      if (subtotal < found.minSubtotal) {
-        return {
-          ok: false,
-          message: `Code ${found.code} requires a minimum subtotal of $${found.minSubtotal}.`,
-        };
-      }
-      setCoupon(found);
-      addToast(`Promo code ${found.code} applied`);
-      return { ok: true, message: `${found.code} applied: ${found.description}` };
+      setCoupon(res.coupon);
+      addToast(`Promo code ${res.coupon.code} applied`);
+      return { ok: true, message: res.message };
     },
-    [addToast, subtotal]
+    [addToast, coupons, subtotal]
   );
 
   const applyCouponAsync = useCallback(
@@ -197,20 +190,24 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     addToast('Promo code removed', 'info');
   }, [addToast]);
 
-  const discount = useMemo(() => {
-    if (!coupon || subtotal < coupon.minSubtotal) return 0;
-    if (coupon.type === 'percent') return Math.round((subtotal * coupon.value) / 100);
-    if (coupon.type === 'fixed') return Math.min(subtotal, coupon.value);
-    return 0;
-  }, [coupon, subtotal]);
+  const activeCoupon = useMemo(() => {
+    if (!coupon) return null;
+    const live = coupons.find((c) => c.code === coupon.code);
+    return live ?? coupon;
+  }, [coupon, coupons]);
+
+  const discount = useMemo(
+    () => calculateCouponDiscount(activeCoupon, subtotal),
+    [activeCoupon, subtotal]
+  );
 
   const shippingCost = useMemo(() => {
     if (items.length === 0) return 0;
     if (deliveryMethod === 'next-day') return 25;
     if (deliveryMethod === 'express') return 15;
-    if (coupon?.type === 'shipping') return 0;
+    if (activeCoupon?.type === 'shipping' && activeCoupon.active !== false) return 0;
     return subtotal - discount >= FREE_SHIPPING_THRESHOLD ? 0 : 12;
-  }, [coupon, deliveryMethod, discount, items.length, subtotal]);
+  }, [activeCoupon, deliveryMethod, discount, items.length, subtotal]);
 
   const total = Math.max(0, subtotal - discount + shippingCost);
 

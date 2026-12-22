@@ -21,9 +21,10 @@ const LATEST_TABS: { id: 'all' | ProductCategory; label: string }[] = [
   { id: 'all', label: 'All Drops' },
   { id: 'running-shoes', label: 'Running' },
   { id: 'basketball-shoes', label: 'Basketball' },
-  { id: 'lifestyle-sneakers', label: 'Lifestyle' },
+  { id: 'lifestyle-sneakers', label: 'Footwear & Cleats' },
   { id: 'sportswear', label: 'Sportswear' },
   { id: 'training-clothes', label: 'Training' },
+  { id: 'accessories', label: 'Gear & Bags' },
 ];
 
 
@@ -36,7 +37,9 @@ export const HomePage: React.FC = () => {
   const displayedProducts = useMemo(() => {
     const list =
       activeTab === 'all' ? products : products.filter((p) => p.category === activeTab);
-    return list.slice(0, 8);
+    return [...list]
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 8);
   }, [activeTab, products]);
 
   const scrollSports = (dir: 'left' | 'right') => {
@@ -162,87 +165,80 @@ export const HomePage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {/* Card 1: Playoff / Court Powerhouses typographic quadrant */}
-          <Link to="/catalog?sport=basketball" className="group flex flex-col">
-            <div className="grid aspect-[4/3] grid-cols-2 grid-rows-2 overflow-hidden bg-[#111111]">
-              <div className="flex items-center justify-center bg-[#D96B27] text-white font-display text-4xl font-extrabold transition-transform duration-300 group-hover:scale-105">
-                01
-              </div>
-              <div className="flex items-center justify-center bg-[#1F4F3F] text-white font-display text-4xl font-extrabold transition-transform duration-300 group-hover:scale-105">
-                02
-              </div>
-              <div className="flex items-center justify-center bg-[#232323] text-white font-display text-4xl font-extrabold transition-transform duration-300 group-hover:scale-105">
-                03
-              </div>
-              <div className="flex items-center justify-center bg-[#8A1F2B] text-white font-display text-4xl font-extrabold transition-transform duration-300 group-hover:scale-105">
-                04
-              </div>
-            </div>
-            <h3 className="mt-3.5 text-sm font-bold uppercase tracking-wider text-black">
-              Playoff Powerhouses
-            </h3>
-            <p className="mt-1 text-[13px] text-[#555555] leading-snug">
-              Court-ready silhouettes engineered for championship runs.
-            </p>
-            <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
-              Shop Now
-            </span>
-          </Link>
-
-          {/* Card 2: New Year Knit Jacket */}
-          <Link to="/product/meridian-knit-track-jacket" className="group flex flex-col">
+          {/* Card 1: Terra Ridge Trail GTX */}
+          <Link to="/product/terra-ridge-trail-gtx" className="group flex flex-col">
             <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F5F5]">
               <SafeImage
-                src={ASSETS.knitApparel}
-                alt="Meridian Knit Track Jacket collection"
-                className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.04]"
-              />
-            </div>
-            <h3 className="mt-3.5 text-sm font-bold uppercase tracking-wider text-black">
-              Meridian Knit Jacket
-            </h3>
-            <p className="mt-1 text-[13px] text-[#555555] leading-snug">
-              Heavyweight rib-knit layers for recovery and street travel.
-            </p>
-            <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
-              Shop Now
-            </span>
-          </Link>
-
-          {/* Card 3: Surge Court XI */}
-          <Link to="/product/surge-court-xi" className="group flex flex-col">
-            <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F5F5]">
-              <SafeImage
-                src={ASSETS.basketballShoe}
-                alt="Surge Court XI basketball sneaker"
+                src={ASSETS.trailRunner}
+                alt="Terra Ridge Trail GTX all-weather running shoe"
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
               />
             </div>
             <h3 className="mt-3.5 text-sm font-bold uppercase tracking-wider text-black">
-              Surge Court XI
+              Terra Ridge Trail GTX
             </h3>
             <p className="mt-1 text-[13px] text-[#555555] leading-snug">
-              Unapologetic lateral grip with dual-chamber court bounce.
+              All-weather lugged trail runners built for steep, wet terrain.
             </p>
             <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
               Shop Now
             </span>
           </Link>
 
-          {/* Card 4: Marathon Collection */}
-          <Link to="/catalog?sport=running" className="group flex flex-col">
+          {/* Card 2: Striker Pro FG Cleat */}
+          <Link to="/product/striker-pro-fg-cleat" className="group flex flex-col">
             <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F5F5]">
               <SafeImage
-                src={ASSETS.marathonRunners}
-                alt="2027 Marathon Collection outdoor runners"
+                src={ASSETS.footballCleat}
+                alt="Striker Pro FG matte black football cleats"
                 className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
               />
             </div>
             <h3 className="mt-3.5 text-sm font-bold uppercase tracking-wider text-black">
-              2027 Marathon Collection
+              Striker Pro FG Cleat
             </h3>
             <p className="mt-1 text-[13px] text-[#555555] leading-snug">
-              Carbon-plate speed and breathable shells built for distance.
+              Featherlight firm-ground football boots for explosive acceleration.
+            </p>
+            <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
+              Shop Now
+            </span>
+          </Link>
+
+          {/* Card 3: Stealth Storm Track Jacket */}
+          <Link to="/product/stealth-storm-track-jacket" className="group flex flex-col">
+            <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F5F5]">
+              <SafeImage
+                src={ASSETS.trackJacketBlack}
+                alt="Stealth Storm matte black track jacket"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+              />
+            </div>
+            <h3 className="mt-3.5 text-sm font-bold uppercase tracking-wider text-black">
+              Stealth Storm Jacket
+            </h3>
+            <p className="mt-1 text-[13px] text-[#555555] leading-snug">
+              Seam-taped wind and rain outerwear cut for urban training.
+            </p>
+            <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
+              Shop Now
+            </span>
+          </Link>
+
+          {/* Card 4: Core Home Gym Essential Kit */}
+          <Link to="/product/core-home-gym-essential-kit" className="group flex flex-col">
+            <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F5F5]">
+              <SafeImage
+                src={ASSETS.trainingGearKit}
+                alt="Core Home Gym Essential Kit training equipment"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+              />
+            </div>
+            <h3 className="mt-3.5 text-sm font-bold uppercase tracking-wider text-black">
+              Home Gym Essential Kit
+            </h3>
+            <p className="mt-1 text-[13px] text-[#555555] leading-snug">
+              Dumbbells, speed rope, bottle, wraps, and mat in one set.
             </p>
             <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
               Shop Now

@@ -10,14 +10,21 @@ import {
   Users,
   X,
   Edit3,
+  Boxes,
+  Tag,
+  MessageSquare,
 } from 'lucide-react';
+import { CouponsTab } from '../components/admin/CouponsTab';
+import { InventoryTab } from '../components/admin/InventoryTab';
+import { ReviewsTab } from '../components/admin/ReviewsTab';
 import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { ASSETS } from '../data/catalogData';
 import type { Gender, OrderStatus, Product, ProductCategory, SportSlug } from '../types/store';
+import { LOW_STOCK_THRESHOLD } from '../utils/storeLogic';
 
-type AdminTab = 'overview' | 'products' | 'orders' | 'customers';
+type AdminTab = 'overview' | 'products' | 'inventory' | 'orders' | 'coupons' | 'reviews' | 'customers';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'Pending Payment',
@@ -29,7 +36,7 @@ const ORDER_STATUSES: OrderStatus[] = [
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, allUsers, login } = useAuth();
-  const { products, orders, addProduct, updateProduct, deleteProduct, updateOrderStatus } =
+  const { products, orders, coupons, reviews, addProduct, updateProduct, deleteProduct, updateOrderStatus } =
     useStore();
 
   const [tab, setTab] = useState<AdminTab>('overview');
@@ -51,7 +58,7 @@ export const AdminDashboardPage: React.FC = () => {
     const totalSales = orders
       .filter((o) => o.status !== 'Cancelled')
       .reduce((sum, o) => sum + o.total, 0);
-    const lowStock = products.filter((p) => p.stock <= 12).length;
+    const lowStock = products.filter((p) => p.stock <= LOW_STOCK_THRESHOLD).length;
     const avgOrder = orders.length ? totalSales / orders.length : 0;
     return { totalSales, totalOrders: orders.length, lowStock, avgOrder };
   }, [orders, products]);
@@ -237,12 +244,15 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="mt-6 flex flex-wrap gap-1 border-b border-[#E5E5E5]">
+      <div className="mt-6 flex overflow-x-auto gap-1 border-b border-[#E5E5E5]">
         {(
           [
             { id: 'overview', label: 'Analytics', icon: BarChart3 },
             { id: 'products', label: `Products (${products.length})`, icon: Package },
+            { id: 'inventory', label: `Inventory (${metrics.lowStock} low)`, icon: Boxes },
             { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingCart },
+            { id: 'coupons', label: `Coupons (${coupons.length})`, icon: Tag },
+            { id: 'reviews', label: `Reviews (${reviews.length})`, icon: MessageSquare },
             { id: 'customers', label: `Customers (${allUsers.length})`, icon: Users },
           ] as { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[]
         ).map((t) => {
@@ -253,7 +263,7 @@ export const AdminDashboardPage: React.FC = () => {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
+              className={`inline-flex shrink-0 items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                 active
                   ? 'border-black text-black'
                   : 'border-transparent text-[#666666] hover:text-black'
@@ -430,6 +440,12 @@ export const AdminDashboardPage: React.FC = () => {
           </div>
         )}
 
+        {tab === 'inventory' && <InventoryTab />}
+
+        {tab === 'coupons' && <CouponsTab />}
+
+        {tab === 'reviews' && <ReviewsTab />}
+
         {tab === 'customers' && (
           <div className="overflow-x-auto border border-[#E5E5E5]">
             <table className="w-full text-left text-sm">
@@ -596,9 +612,15 @@ export const AdminDashboardPage: React.FC = () => {
                 className="h-10 w-full border border-[#D4D4D4] bg-white px-3 text-xs"
               >
                 <option value={ASSETS.runningShoe}>Running Shoe Studio</option>
+                <option value={ASSETS.trailRunner}>Trail Running Shoe (Olive/Black)</option>
+                <option value={ASSETS.footballCleat}>Football Cleats (Black/White)</option>
                 <option value={ASSETS.basketballShoe}>Basketball Shoe Studio</option>
                 <option value={ASSETS.heroSneaker}>Suede Lifestyle Sneaker</option>
+                <option value={ASSETS.performanceHoodie}>Heavyweight Fleece Hoodie</option>
+                <option value={ASSETS.trackJacketBlack}>Matte Black Track Jacket</option>
                 <option value={ASSETS.knitApparel}>Knit Track Apparel</option>
+                <option value={ASSETS.trainingBackpack}>Ballistic Training Backpack</option>
+                <option value={ASSETS.trainingGearKit}>Home Gym Equipment Kit</option>
                 <option value={ASSETS.marathonRunners}>Outdoor Running Shell</option>
                 <option value={ASSETS.gymTraining}>Gym &amp; Training Gear</option>
               </select>
