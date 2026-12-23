@@ -1,0 +1,36 @@
+databases:
+  - name: sportify-db
+    databaseName: sportify_db
+    user: sportify_user
+    plan: free
+
+services:
+  - type: web
+    name: sportify-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: bash build.sh
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_ALLOWED_HOSTS
+        value: ".onrender.com,localhost,127.0.0.1"
+      - key: FRONTEND_URL
+        value: "https://sportify-eosin-five.vercel.app,http://localhost:3000"
+      - key: SEED_DEMO_USERS
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sportify-db
+          property: connectionString
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false

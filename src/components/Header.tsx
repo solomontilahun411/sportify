@@ -17,6 +17,7 @@ import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 import { MEGA_MENUS } from '../data/megaMenuData';
 import { BrandLogo } from './BrandLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 import { SafeImage } from './SafeImage';
 import { searchProducts } from '../utils/storeAnalytics';
 
@@ -209,6 +210,7 @@ export const Header: React.FC = () => {
             <ShieldCheck className="h-3 w-3" />
             Admin Console
           </Link>
+          <PWAInstallButton variant="utility" />
         </div>
       </div>
 
@@ -620,6 +622,9 @@ export const Header: React.FC = () => {
                   <Link to="/admin" className="block py-2 font-medium text-black">
                     Admin Console
                   </Link>
+                </li>
+                <li>
+                  <PWAInstallButton variant="menu" />
                 </li>
               </ul>
             </nav>
