@@ -1,16 +1,32 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, CreditCard, ShieldAlert, Truck } from 'lucide-react';
+import {
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  MapPin,
+  ShieldAlert,
+  Tag,
+  Truck,
+} from 'lucide-react';
+import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 import { isApiEnabled } from '../services/api';
 import { orderService } from '../services/orderService';
-import type { DeliveryMethod, Order } from '../types/store';
+import type { Address, DeliveryMethod, Order } from '../types/store';
+import {
+  computePointsEarned,
+  getDeliveryEstimate,
+  getEligibleCoupons,
+} from '../utils/checkoutLogic';
 
 export const CheckoutPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, addAddress, awardClubPoints } = useAuth();
   const {
     items,
     subtotal,
@@ -24,9 +40,14 @@ export const CheckoutPage: React.FC = () => {
     applyCouponAsync,
     removeCoupon,
   } = useCart();
-  const { createOrderAsync, addToast } = useStore();
+  const { coupons, createOrderAsync, addToast } = useStore();
 
-  const defaultAddr = user?.addresses[0];
+  const defaultAddr = useMemo(
+    () => user?.addresses.find((a) => a.isDefault) ?? user?.addresses[0],
+    [user]
+  );
+
+  const [selectedAddressId, setSelectedAddressId] = useState<string>(defaultAddr?.id ?? 'new');
   const [fullName, setFullName] = useState(
     defaultAddr?.fullName ?? (user ? `${user.firstName} ${user.lastName}` : '')
   );
@@ -37,82 +58,160 @@ export const CheckoutPage: React.FC = () => {
   const [state, setState] = useState(defaultAddr?.state ?? '');
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode ?? '');
   const [country, setCountry] = useState(defaultAddr?.country ?? 'United States');
+  const [saveNewAddress, setSaveNewAddress] = useState(false);
+  const [newAddressLabel, setNewAddressLabel] = useState('Home');
+
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'stripe_sandbox'>('cod');
   const [promoCode, setPromoCode] = useState('');
   const [promoFeedback, setPromoFeedback] = useState('');
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
+  const [earnedPoints, setEarnedPoints] = useState(0);
+  const [invoiceOpen, setInvoiceOpen] = useState(false);
+
+  const pointsPreview = useMemo(() => computePointsEarned(total), [total]);
+  const eligibleCoupons = useMemo(() => getEligibleCoupons(coupons, subtotal), [coupons, subtotal]);
+  const deliveryEstimates = useMemo(
+    () => ({
+      standard: getDeliveryEstimate('standard'),
+      express: getDeliveryEstimate('express'),
+      'next-day': getDeliveryEstimate('next-day'),
+    }),
+    []
+  );
+
+  const selectSavedAddress = (addr: Address) => {
+    setSelectedAddressId(addr.id);
+    setFullName(addr.fullName);
+    setStreet(addr.street);
+    setCity(addr.city);
+    setState(addr.state);
+    setPostalCode(addr.postalCode);
+    setCountry(addr.country);
+    if (addr.phone) setPhone(addr.phone);
+    setSaveNewAddress(false);
+  };
+
+  const selectNewAddress = () => {
+    setSelectedAddressId('new');
+    setStreet('');
+    setCity('');
+    setState('');
+    setPostalCode('');
+    setCountry('United States');
+  };
 
   if (confirmedOrder) {
+    const est = getDeliveryEstimate(confirmedOrder.deliveryMethod);
     return (
-      <main className="mx-auto max-w-3xl px-6 py-16">
-        <div className="border border-[#E5E5E5] bg-white p-8 sm:p-10">
-          <div className="flex items-center gap-3 text-[#467867]">
-            <CheckCircle2 className="h-7 w-7" />
-            <p className="text-xs font-bold uppercase tracking-[0.14em]">
+      <>
+        <main
+          className={`mx-auto max-w-3xl px-6 py-16 ${invoiceOpen ? 'print:hidden' : ''}`}
+        >
+          <div className="border border-[#E5E5E5] bg-white p-8 sm:p-10">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 text-[#467867]">
+                <CheckCircle2 className="h-7 w-7" />
+                <p className="text-xs font-bold uppercase tracking-[0.14em]">
+                  {confirmedOrder.paymentMethod === 'cod'
+                    ? 'Order Confirmed — Cash on Delivery'
+                    : 'Order Created — Awaiting Payment Provider Confirmation'}
+                </p>
+              </div>
+              {earnedPoints > 0 && user && (
+                <span className="inline-flex items-center gap-1.5 bg-black px-3 py-1 text-xs font-bold uppercase tracking-wider text-white tabular-nums">
+                  <Award className="h-3.5 w-3.5 text-[#7FB8A3]" />+{earnedPoints} pts earned
+                </span>
+              )}
+            </div>
+
+            <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold uppercase text-black">
+              Order {confirmedOrder.id}
+            </h1>
+            <p className="mt-2 text-sm text-[#555555] leading-relaxed">
               {confirmedOrder.paymentMethod === 'cod'
-                ? 'Order Confirmed — Cash on Delivery'
-                : 'Order Created — Awaiting Payment Provider Confirmation'}
+                ? `Thank you, ${confirmedOrder.customerName}. Your Cash on Delivery order is scheduled for preparation.`
+                : `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured — connect your live Stripe backend endpoint to complete card confirmation.`}
             </p>
-          </div>
-          <h1 className="mt-3 font-display text-4xl sm:text-5xl font-extrabold uppercase text-black">
-            Order {confirmedOrder.id}
-          </h1>
-          <p className="mt-2 text-sm text-[#555555] leading-relaxed">
-            {confirmedOrder.paymentMethod === 'cod'
-              ? `Thank you, ${confirmedOrder.customerName}. Your Cash on Delivery order is scheduled for preparation.`
-              : `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured — connect your live Stripe backend endpoint to complete card confirmation.`}
-          </p>
 
-          <div className="mt-6 grid grid-cols-1 gap-4 border-t border-b border-[#E5E5E5] py-5 text-sm sm:grid-cols-3 tabular-nums">
-            <div>
-              <p className="text-xs text-[#767677] uppercase">Order Total</p>
-              <p className="mt-1 font-bold text-black">${confirmedOrder.total.toFixed(2)}</p>
+            <div className="mt-6 grid grid-cols-1 gap-4 border-t border-b border-[#E5E5E5] py-5 text-sm sm:grid-cols-3 tabular-nums">
+              <div>
+                <p className="text-xs text-[#767677] uppercase">Order Total</p>
+                <p className="mt-1 font-bold text-black">${confirmedOrder.total.toFixed(2)}</p>
+              </div>
+              <div>
+                <p className="text-xs text-[#767677] uppercase">Estimated Arrival</p>
+                <p className="mt-1 font-semibold text-black">{est.rangeLabel}</p>
+                <p className="text-[11px] text-[#666666]">{est.windowText}</p>
+              </div>
+              <div>
+                <p className="text-xs text-[#767677] uppercase">Tracking Reference</p>
+                <p className="mt-1 font-semibold text-black">{confirmedOrder.trackingNumber}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs text-[#767677] uppercase">Payment Status</p>
-              <p className="mt-1 font-semibold text-black">{confirmedOrder.paymentStatus}</p>
-            </div>
-            <div>
-              <p className="text-xs text-[#767677] uppercase">Tracking Reference</p>
-              <p className="mt-1 font-semibold text-black">{confirmedOrder.trackingNumber}</p>
-            </div>
-          </div>
 
-          <ul className="mt-6 divide-y divide-[#EFEFEF]">
-            {confirmedOrder.items.map((item, idx) => (
-              <li key={idx} className="flex items-center gap-4 py-3">
-                <div className="h-14 w-16 shrink-0 bg-[#F5F5F5] overflow-hidden">
-                  <SafeImage src={item.image} alt={item.name} className="h-full w-full object-cover" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-black truncate">{item.name}</p>
-                  <p className="text-xs text-[#666666]">
-                    {item.color} · {item.size} · Qty {item.quantity}
+            <div className="mt-4 text-xs text-[#555555]">
+              Shipping to:{' '}
+              <span className="font-semibold text-black">
+                {confirmedOrder.shippingAddress.fullName}, {confirmedOrder.shippingAddress.street},{' '}
+                {confirmedOrder.shippingAddress.city}, {confirmedOrder.shippingAddress.state}{' '}
+                {confirmedOrder.shippingAddress.postalCode}
+              </span>
+            </div>
+
+            <ul className="mt-5 divide-y divide-[#EFEFEF]">
+              {confirmedOrder.items.map((item, idx) => (
+                <li key={idx} className="flex items-center gap-4 py-3">
+                  <div className="h-14 w-16 shrink-0 bg-[#F5F5F5] overflow-hidden">
+                    <SafeImage
+                      src={item.image}
+                      alt={item.name}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-black truncate">{item.name}</p>
+                    <p className="text-xs text-[#666666]">
+                      {item.color} · {item.size} · Qty {item.quantity}
+                    </p>
+                  </div>
+                  <p className="text-sm font-semibold tabular-nums">
+                    ${(item.price * item.quantity).toFixed(2)}
                   </p>
-                </div>
-                <p className="text-sm font-semibold tabular-nums">${item.price * item.quantity}</p>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
 
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to="/orders"
-              className="inline-flex h-11 items-center gap-2 bg-black px-6 text-xs font-bold uppercase tracking-[0.12em] text-white hover:bg-neutral-800"
-            >
-              Track Order <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/catalog"
-              className="inline-flex h-11 items-center border border-black px-6 text-xs font-bold uppercase tracking-[0.12em] text-black hover:bg-[#F5F5F5]"
-            >
-              Continue Shopping
-            </Link>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => setInvoiceOpen(true)}
+                className="inline-flex h-11 items-center gap-2 bg-black px-6 text-xs font-bold uppercase tracking-[0.12em] text-white hover:bg-neutral-800 cursor-pointer"
+              >
+                <FileText className="h-4 w-4" /> View / Print Invoice
+              </button>
+              <Link
+                to="/orders"
+                className="inline-flex h-11 items-center gap-2 border border-black px-6 text-xs font-bold uppercase tracking-[0.12em] text-black hover:bg-[#F5F5F5]"
+              >
+                Track Order <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/catalog"
+                className="inline-flex h-11 items-center border border-[#D4D4D4] px-6 text-xs font-bold uppercase tracking-[0.12em] text-[#444444] hover:border-black hover:text-black"
+              >
+                Continue Shopping
+              </Link>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+
+        <OrderInvoiceModal
+          order={invoiceOpen ? confirmedOrder : null}
+          onClose={() => setInvoiceOpen(false)}
+        />
+      </>
     );
   }
 
@@ -156,7 +255,7 @@ export const CheckoutPage: React.FC = () => {
           city: city.trim(),
           state: state.trim() || 'N/A',
           postalCode: postalCode.trim(),
-          country: country.trim(),
+          country: country.trim() || 'United States',
           phone: phone.trim() || 'Not provided',
         },
         deliveryMethod,
@@ -182,11 +281,32 @@ export const CheckoutPage: React.FC = () => {
         couponCode: coupon?.code,
       });
 
+      if (user && selectedAddressId === 'new' && saveNewAddress) {
+        addAddress({
+          label: newAddressLabel.trim() || 'Shipping',
+          fullName: fullName.trim(),
+          street: street.trim(),
+          city: city.trim(),
+          state: state.trim() || 'N/A',
+          postalCode: postalCode.trim(),
+          country: country.trim() || 'United States',
+          phone: phone.trim(),
+        });
+      }
+
+      if (user && pointsPreview > 0) {
+        awardClubPoints(pointsPreview);
+        setEarnedPoints(pointsPreview);
+      }
+
       if (paymentMethod === 'stripe_sandbox' && isApiEnabled()) {
         try {
           await orderService.createStripeIntent(order.id);
         } catch {
-          addToast('Order saved — configure STRIPE_SECRET_KEY on backend to capture payment.', 'info');
+          addToast(
+            'Order saved — configure STRIPE_SECRET_KEY on backend to capture payment.',
+            'info'
+          );
         }
       }
 
@@ -203,9 +323,10 @@ export const CheckoutPage: React.FC = () => {
     }
   };
 
-  const handleCoupon = async () => {
-    if (!promoCode.trim()) return;
-    const res = await applyCouponAsync(promoCode);
+  const handleCoupon = async (codeOverride?: string) => {
+    const code = (codeOverride ?? promoCode).trim();
+    if (!code) return;
+    const res = await applyCouponAsync(code);
     setPromoFeedback(res.message);
     if (res.ok) setPromoCode('');
   };
@@ -219,7 +340,10 @@ export const CheckoutPage: React.FC = () => {
         </h1>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[1.35fr_1fr] items-start">
+      <form
+        onSubmit={handleSubmit}
+        className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-[1.35fr_1fr] items-start"
+      >
         {/* Left: Customer, Shipping, Delivery, Payment */}
         <div className="space-y-8">
           {/* Contact Information */}
@@ -269,9 +393,67 @@ export const CheckoutPage: React.FC = () => {
 
           {/* Shipping Address */}
           <section className="border-t border-[#E5E5E5] pt-7 space-y-4">
-            <h2 className="font-display text-2xl font-bold uppercase text-black">
-              2. Shipping Address
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-2xl font-bold uppercase text-black">
+                2. Shipping Address
+              </h2>
+              {user && (
+                <Link
+                  to="/account"
+                  className="text-xs font-semibold text-[#666666] underline underline-offset-4 hover:text-black"
+                >
+                  Manage addresses
+                </Link>
+              )}
+            </div>
+
+            {user && user.addresses.length > 0 && (
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {user.addresses.map((addr) => {
+                  const selected = selectedAddressId === addr.id;
+                  return (
+                    <button
+                      key={addr.id}
+                      type="button"
+                      onClick={() => selectSavedAddress(addr)}
+                      className={`text-left border p-3.5 transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-black bg-[#F5F5F5]'
+                          : 'border-[#D4D4D4] bg-white hover:border-black'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-black">
+                          <MapPin className="h-3.5 w-3.5" />
+                          {addr.label}
+                        </span>
+                        {addr.isDefault && (
+                          <span className="bg-black px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-[#333333] truncate">{addr.street}</p>
+                      <p className="text-[11px] text-[#666666]">
+                        {addr.city}, {addr.state} {addr.postalCode}
+                      </p>
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={selectNewAddress}
+                  className={`flex items-center justify-center border border-dashed p-3.5 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer ${
+                    selectedAddressId === 'new'
+                      ? 'border-black bg-[#F5F5F5] text-black'
+                      : 'border-[#BDBDBD] text-[#555555] hover:border-black hover:text-black'
+                  }`}
+                >
+                  + Use a Different Address
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
@@ -332,6 +514,29 @@ export const CheckoutPage: React.FC = () => {
                 />
               </div>
             </div>
+
+            {user && selectedAddressId === 'new' && (
+              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <label className="flex items-center gap-2 text-xs text-[#333333] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={saveNewAddress}
+                    onChange={(e) => setSaveNewAddress(e.target.checked)}
+                    className="h-4 w-4 accent-black"
+                  />
+                  <span>Save this address to my account</span>
+                </label>
+                {saveNewAddress && (
+                  <input
+                    type="text"
+                    value={newAddressLabel}
+                    onChange={(e) => setNewAddressLabel(e.target.value)}
+                    placeholder="Label (e.g. Office)"
+                    className="h-8 w-36 border border-[#D4D4D4] px-2.5 text-xs outline-none focus:border-black"
+                  />
+                )}
+              </div>
+            )}
           </section>
 
           {/* Delivery Method */}
@@ -341,15 +546,38 @@ export const CheckoutPage: React.FC = () => {
             </h2>
             {(
               [
-                { id: 'standard', label: 'Standard Delivery', eta: '4–6 business days', price: subtotal - discount >= 100 || coupon?.type === 'shipping' ? 'Free' : '$12.00' },
-                { id: 'express', label: 'Express Courier', eta: '2–3 business days', price: '$15.00' },
-                { id: 'next-day', label: 'Next-Day Priority', eta: '1 business day', price: '$25.00' },
-              ] as { id: DeliveryMethod; label: string; eta: string; price: string }[]
+                {
+                  id: 'standard',
+                  label: 'Standard Delivery',
+                  est: deliveryEstimates.standard,
+                  price:
+                    subtotal - discount >= 100 || coupon?.type === 'shipping' ? 'Free' : '$12.00',
+                },
+                {
+                  id: 'express',
+                  label: 'Express Courier',
+                  est: deliveryEstimates.express,
+                  price: '$15.00',
+                },
+                {
+                  id: 'next-day',
+                  label: 'Next-Day Priority',
+                  est: deliveryEstimates['next-day'],
+                  price: '$25.00',
+                },
+              ] as {
+                id: DeliveryMethod;
+                label: string;
+                est: ReturnType<typeof getDeliveryEstimate>;
+                price: string;
+              }[]
             ).map((opt) => (
               <label
                 key={opt.id}
                 className={`flex items-center justify-between border p-4 cursor-pointer transition-colors ${
-                  deliveryMethod === opt.id ? 'border-black bg-[#F5F5F5]' : 'border-[#D4D4D4] hover:border-black'
+                  deliveryMethod === opt.id
+                    ? 'border-black bg-[#F5F5F5]'
+                    : 'border-[#D4D4D4] hover:border-black'
                 }`}
               >
                 <span className="flex items-center gap-3">
@@ -362,7 +590,9 @@ export const CheckoutPage: React.FC = () => {
                   />
                   <span>
                     <span className="block text-sm font-semibold text-black">{opt.label}</span>
-                    <span className="block text-xs text-[#666666]">{opt.eta}</span>
+                    <span className="block text-xs text-[#666666]">
+                      Est. {opt.est.rangeLabel} · {opt.est.windowText}
+                    </span>
                   </span>
                 </span>
                 <span className="text-sm font-bold text-black tabular-nums">{opt.price}</span>
@@ -393,14 +623,17 @@ export const CheckoutPage: React.FC = () => {
                   <Truck className="h-4 w-4" /> Cash on Delivery
                 </p>
                 <p className="mt-0.5 text-xs text-[#666666]">
-                  Pay directly in cash or mobile transfer upon receiving your package. Free delivery on orders over $100.
+                  Pay directly in cash or mobile transfer upon receiving your package. Free delivery
+                  on orders over $100.
                 </p>
               </div>
             </label>
 
             <label
               className={`flex items-start gap-3 border p-4 cursor-pointer ${
-                paymentMethod === 'stripe_sandbox' ? 'border-black bg-[#F5F5F5]' : 'border-[#D4D4D4]'
+                paymentMethod === 'stripe_sandbox'
+                  ? 'border-black bg-[#F5F5F5]'
+                  : 'border-[#D4D4D4]'
               }`}
             >
               <input
@@ -415,7 +648,8 @@ export const CheckoutPage: React.FC = () => {
                   <CreditCard className="h-4 w-4" /> Card Payment (Pending Provider Setup)
                 </p>
                 <p className="mt-0.5 text-xs text-[#666666]">
-                  Saves your order as <strong>Pending Payment</strong> awaiting verified Stripe Checkout confirmation from your backend API. No real card is charged here.
+                  Saves your order as <strong>Pending Payment</strong> awaiting verified Stripe
+                  Checkout confirmation from your backend API. No real card is charged here.
                 </p>
               </div>
             </label>
@@ -424,7 +658,9 @@ export const CheckoutPage: React.FC = () => {
               <div className="flex items-start gap-2.5 border border-[#D4D4D4] bg-white p-3.5 text-xs text-[#444444]">
                 <ShieldAlert className="h-4 w-4 text-black shrink-0 mt-0.5" />
                 <p>
-                  To protect customers, real payments are never simulated as paid without verified payment-provider webhooks. Connect Stripe in your Django backend phase to activate live card capture.
+                  To protect customers, real payments are never simulated as paid without verified
+                  payment-provider webhooks. Connect Stripe in your Django backend phase to activate
+                  live card capture.
                 </p>
               </div>
             )}
@@ -443,7 +679,11 @@ export const CheckoutPage: React.FC = () => {
             {items.map((item) => (
               <li key={item.key} className="flex gap-3 py-3">
                 <div className="h-16 w-20 shrink-0 bg-white overflow-hidden">
-                  <SafeImage src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                  <SafeImage
+                    src={item.image}
+                    alt={item.name}
+                    className="h-full w-full object-cover"
+                  />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-black truncate">{item.name}</p>
@@ -452,18 +692,25 @@ export const CheckoutPage: React.FC = () => {
                   </p>
                 </div>
                 <p className="text-sm font-semibold text-black tabular-nums">
-                  ${item.price * item.quantity}
+                  ${(item.price * item.quantity).toFixed(2)}
                 </p>
               </li>
             ))}
           </ul>
 
-          {/* Coupon */}
-          <div className="border-t border-[#E0E0E0] pt-4">
+          {/* Coupon + One-Click Eligible Offers */}
+          <div className="border-t border-[#E0E0E0] pt-4 space-y-3">
             {coupon ? (
-              <div className="flex items-center justify-between text-xs bg-white px-3 py-2 border border-[#D4D4D4]">
-                <span className="font-semibold text-black">Code: {coupon.code}</span>
-                <button type="button" onClick={removeCoupon} className="underline text-[#666666] cursor-pointer">
+              <div className="flex items-center justify-between text-xs bg-white px-3 py-2 border border-black">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-black">
+                  <Tag className="h-3.5 w-3.5 text-[#467867]" />
+                  {coupon.code} applied
+                </span>
+                <button
+                  type="button"
+                  onClick={removeCoupon}
+                  className="underline text-[#666666] hover:text-black cursor-pointer"
+                >
                   Remove
                 </button>
               </div>
@@ -478,15 +725,50 @@ export const CheckoutPage: React.FC = () => {
                 />
                 <button
                   type="button"
-                  onClick={handleCoupon}
+                  onClick={() => handleCoupon()}
                   className="h-10 border border-black bg-white px-4 text-xs font-bold uppercase tracking-wider hover:bg-black hover:text-white transition-colors cursor-pointer"
                 >
                   Apply
                 </button>
               </div>
             )}
+
             {promoFeedback && !coupon && (
-              <p className="mt-1.5 text-[11px] text-[#555555]">{promoFeedback}</p>
+              <p className="text-[11px] text-[#555555]">{promoFeedback}</p>
+            )}
+
+            {!coupon && eligibleCoupons.length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#666666]">
+                  Available Offers
+                </p>
+                <div className="space-y-1.5">
+                  {eligibleCoupons.map(({ coupon: c, eligible, amountNeeded }) => (
+                    <div
+                      key={c.code}
+                      className="flex items-center justify-between gap-2 bg-white border border-[#E0E0E0] px-3 py-2 text-[11px]"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-bold text-black">{c.code}</span>
+                        <span className="text-[#666666] ml-1.5">{c.description}</span>
+                      </div>
+                      {eligible ? (
+                        <button
+                          type="button"
+                          onClick={() => handleCoupon(c.code)}
+                          className="shrink-0 font-bold uppercase tracking-wider text-[#467867] underline underline-offset-2 hover:text-black cursor-pointer"
+                        >
+                          Apply
+                        </button>
+                      ) : (
+                        <span className="shrink-0 text-[#888888] tabular-nums">
+                          +${amountNeeded.toFixed(0)}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
             )}
           </div>
 
@@ -511,12 +793,28 @@ export const CheckoutPage: React.FC = () => {
             </div>
           </div>
 
+          {pointsPreview > 0 && (
+            <p className="flex items-center gap-1.5 text-xs text-[#467867] font-medium tabular-nums">
+              <Award className="h-4 w-4 shrink-0" />
+              <span>
+                {user
+                  ? `You'll earn +${pointsPreview} Sportify Club points`
+                  : `Sign in to earn +${pointsPreview} Sportify Club points`}
+              </span>
+            </p>
+          )}
+
           <button
             type="submit"
-            className="flex h-12 w-full items-center justify-between bg-black px-5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+            disabled={submitting}
+            className="flex h-12 w-full items-center justify-between bg-black px-5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-neutral-800 disabled:opacity-60 transition-colors cursor-pointer"
           >
             <span>
-              {paymentMethod === 'cod' ? 'Place Cash on Delivery Order' : 'Save Order Pending Payment'}
+              {submitting
+                ? 'Placing Order...'
+                : paymentMethod === 'cod'
+                  ? 'Place Cash on Delivery Order'
+                  : 'Save Order Pending Payment'}
             </span>
             <ArrowRight className="h-4 w-4" />
           </button>

@@ -33,6 +33,8 @@ interface AuthContextValue {
   updateProfile: (updates: Partial<Pick<User, 'firstName' | 'lastName' | 'phone'>>) => void;
   addAddress: (address: Omit<Address, 'id'>) => void;
   removeAddress: (id: string) => void;
+  setDefaultAddress: (id: string) => void;
+  awardClubPoints: (points: number) => void;
   toggleWishlist: (productId: string, productName?: string) => void;
   isWishlisted: (productId: string) => boolean;
 }
@@ -280,11 +282,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (!currentUserId) return;
       const newAddress: Address = { ...address, id: `addr-${Date.now()}` };
       setAccounts((prev) =>
-        prev.map((acc) =>
-          acc.user.id === currentUserId
-            ? { ...acc, user: { ...acc.user, addresses: [newAddress, ...acc.user.addresses] } }
-            : acc
-        )
+        prev.map((acc) => {
+          if (acc.user.id !== currentUserId) return acc;
+          const shouldBeDefault = Boolean(address.isDefault) || acc.user.addresses.length === 0;
+          const existing = shouldBeDefault
+            ? acc.user.addresses.map((a) => ({ ...a, isDefault: false }))
+            : acc.user.addresses;
+          return {
+            ...acc,
+            user: {
+              ...acc.user,
+              addresses: [{ ...newAddress, isDefault: shouldBeDefault }, ...existing],
+            },
+          };
+        })
       );
       addToast('Address saved');
     },
@@ -295,18 +306,57 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     (id: string) => {
       if (!currentUserId) return;
       setAccounts((prev) =>
-        prev.map((acc) =>
-          acc.user.id === currentUserId
-            ? {
-                ...acc,
-                user: { ...acc.user, addresses: acc.user.addresses.filter((a) => a.id !== id) },
-              }
-            : acc
-        )
+        prev.map((acc) => {
+          if (acc.user.id !== currentUserId) return acc;
+          const remaining = acc.user.addresses.filter((a) => a.id !== id);
+          if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
+            remaining[0] = { ...remaining[0], isDefault: true };
+          }
+          return {
+            ...acc,
+            user: { ...acc.user, addresses: remaining },
+          };
+        })
       );
       addToast('Address removed', 'info');
     },
     [addToast, currentUserId]
+  );
+
+  const setDefaultAddress = useCallback(
+    (id: string) => {
+      if (!currentUserId) return;
+      setAccounts((prev) =>
+        prev.map((acc) =>
+          acc.user.id === currentUserId
+            ? {
+                ...acc,
+                user: {
+                  ...acc.user,
+                  addresses: acc.user.addresses.map((a) => ({ ...a, isDefault: a.id === id })),
+                },
+              }
+            : acc
+        )
+      );
+      addToast('Default shipping address updated');
+    },
+    [addToast, currentUserId]
+  );
+
+  const awardClubPoints = useCallback(
+    (points: number) => {
+      const safe = Math.max(0, Math.floor(points));
+      if (!currentUserId || safe === 0) return;
+      setAccounts((prev) =>
+        prev.map((acc) =>
+          acc.user.id === currentUserId
+            ? { ...acc, user: { ...acc.user, clubPoints: acc.user.clubPoints + safe } }
+            : acc
+        )
+      );
+    },
+    [currentUserId]
   );
 
   const toggleWishlist = useCallback(
@@ -367,6 +417,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         updateProfile,
         addAddress,
         removeAddress,
+        setDefaultAddress,
+        awardClubPoints,
         toggleWishlist,
         isWishlisted,
       }}
