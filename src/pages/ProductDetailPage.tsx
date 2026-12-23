@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   Heart,
+  Maximize2,
   Minus,
   Plus,
   RotateCcw,
@@ -11,12 +13,20 @@ import {
   Star,
   Truck,
 } from 'lucide-react';
+import { ImageLightboxModal } from '../components/ImageLightboxModal';
 import { ProductCard } from '../components/ProductCard';
+import { ProductReviewsSection } from '../components/ProductReviewsSection';
+import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { SafeImage } from '../components/SafeImage';
 import { SizeGuideModal } from '../components/SizeGuideModal';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
+import {
+  getCompleteTheLook,
+  getRecentlyViewedProducts,
+  saveRecentlyViewedId,
+} from '../utils/adidasStorefront';
 import { getSizeGuideTabForProduct } from '../utils/storeLogic';
 
 export const ProductDetailPage: React.FC = () => {
@@ -38,19 +48,41 @@ export const ProductDetailPage: React.FC = () => {
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [openAccordion, setOpenAccordion] = useState<'specs' | 'description' | 'delivery' | null>(
+    'specs'
+  );
+  const [viewedIds, setViewedIds] = useState<string[]>([]);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+  const primaryCtaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setSelectedImg(0);
     setSelectedColor('');
     setSelectedSize('');
     setQuantity(1);
+    setLightboxOpen(false);
   }, [slug]);
 
-  const [reviewName, setReviewName] = useState(user ? `${user.firstName} ${user.lastName}` : '');
-  const [reviewTitle, setReviewTitle] = useState('');
-  const [reviewComment, setReviewComment] = useState('');
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewError, setReviewError] = useState('');
+  useEffect(() => {
+    if (product?.id) {
+      const updated = saveRecentlyViewedId(product.id, 6);
+      setViewedIds(updated);
+    }
+  }, [product?.id]);
+
+  useEffect(() => {
+    const node = primaryCtaRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0.1 }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [product?.id]);
 
   const productReviews = useMemo(
     () =>
@@ -60,12 +92,31 @@ export const ProductDetailPage: React.FC = () => {
     [product, reviews]
   );
 
+  const completeTheLook = useMemo(() => {
+    if (!product) return [];
+    return getCompleteTheLook(products, product, 4);
+  }, [product, products]);
+
   const related = useMemo(() => {
     if (!product) return [];
-    return products
-      .filter((p) => p.id !== product.id && (p.sport === product.sport || p.category === product.category))
-      .slice(0, 4);
-  }, [product, products]);
+    const completeIds = new Set(completeTheLook.map((p) => p.id));
+    const preferred = products.filter(
+      (p) =>
+        p.id !== product.id &&
+        !completeIds.has(p.id) &&
+        (p.sport === product.sport || p.category === product.category)
+    );
+    if (preferred.length >= 4) return preferred.slice(0, 4);
+    const fill = products.filter(
+      (p) => p.id !== product.id && !completeIds.has(p.id) && !preferred.some((r) => r.id === p.id)
+    );
+    return [...preferred, ...fill].slice(0, 4);
+  }, [completeTheLook, product, products]);
+
+  const recentlyViewed = useMemo(() => {
+    if (!product) return [];
+    return getRecentlyViewedProducts(products, viewedIds, product.id, 4);
+  }, [product, products, viewedIds]);
 
   if (!product) {
     return (
@@ -99,27 +150,23 @@ export const ProductDetailPage: React.FC = () => {
     });
   };
 
-  const handleReviewSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!reviewName.trim() || !reviewTitle.trim() || !reviewComment.trim()) {
-      setReviewError('Please fill in your name, review headline, and comment.');
-      return;
-    }
-    setReviewError('');
-    await addReviewAsync({
-      productId: product.id,
-      authorName: reviewName.trim(),
-      title: reviewTitle.trim(),
-      comment: reviewComment.trim(),
-      rating: reviewRating,
-    });
-    setReviewTitle('');
-    setReviewComment('');
-    setReviewRating(5);
+  const handleReviewSubmit = async (data: {
+    productId: string;
+    authorName: string;
+    title: string;
+    comment: string;
+    rating: number;
+    fitRating: 'small' | 'true' | 'large';
+  }) => {
+    await addReviewAsync(data);
   };
 
   return (
-    <main className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10">
+    <main
+      className={`mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-10 ${
+        showStickyBar ? 'pb-24' : ''
+      }`}
+    >
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-xs text-[#666666]">
         <Link to="/" className="hover:text-black">
@@ -141,14 +188,23 @@ export const ProductDetailPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.25fr_1fr] items-start">
         {/* Gallery */}
         <div className="space-y-3 lg:sticky lg:top-28">
-          <div className="aspect-[4/3] w-full overflow-hidden bg-[#F5F5F5]">
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(true)}
+            aria-label={`Open fullscreen gallery for ${product.name}`}
+            className="group relative block aspect-[4/3] w-full overflow-hidden bg-[#F5F5F5] cursor-zoom-in text-left"
+          >
             <SafeImage
               src={product.images[selectedImg] ?? product.images[0]}
               alt={product.name}
               loading="eager"
-              className="h-full w-full object-cover"
+              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />
-          </div>
+            <span className="absolute right-3 bottom-3 inline-flex items-center gap-1.5 bg-white/95 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider text-black border border-[#E5E5E5]">
+              <Maximize2 className="h-3.5 w-3.5" />
+              <span>Zoom</span>
+            </span>
+          </button>
           {product.images.length > 1 && (
             <div className="grid grid-cols-4 gap-3">
               {product.images.map((img, idx) => (
@@ -273,7 +329,7 @@ export const ProductDetailPage: React.FC = () => {
           </div>
 
           {/* Quantity + Actions */}
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+          <div ref={primaryCtaRef} className="mt-7 flex flex-col gap-3 sm:flex-row">
             <div className="flex h-12 items-center border border-black shrink-0">
               <button
                 type="button"
@@ -316,7 +372,7 @@ export const ProductDetailPage: React.FC = () => {
           </div>
 
           {/* Delivery trust lines */}
-          <div className="mt-7 space-y-3 border-t border-b border-[#E5E5E5] py-5 text-xs text-[#333333]">
+          <div className="mt-7 space-y-3 border-t border-[#E5E5E5] py-5 text-xs text-[#333333]">
             <div className="flex items-center gap-3">
               <Truck className="h-4 w-4 text-black shrink-0" />
               <span>Free standard shipping on orders over $100. Express options at checkout.</span>
@@ -327,145 +383,128 @@ export const ProductDetailPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Highlights / Specifications */}
-          <div className="mt-6">
-            <h2 className="text-xs font-bold uppercase tracking-[0.12em] text-black mb-3">
-              Specifications
-            </h2>
-            <ul className="space-y-2 text-sm text-[#333333]">
-              {product.specs.map((spec) => (
-                <li key={spec} className="flex items-start gap-2.5">
-                  <Check className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
-                  <span>{spec}</span>
-                </li>
-              ))}
-              <li className="pt-1 text-xs text-[#767677] tabular-nums">SKU: {product.sku}</li>
-            </ul>
+          {/* Collapsible Accordion Details (adidas-style) */}
+          <div className="border-t border-[#E5E5E5] divide-y divide-[#E5E5E5]">
+            <div>
+              <button
+                type="button"
+                aria-expanded={openAccordion === 'specs'}
+                onClick={() => setOpenAccordion((prev) => (prev === 'specs' ? null : 'specs'))}
+                className="flex w-full items-center justify-between py-4 text-left text-xs font-bold uppercase tracking-[0.12em] text-black cursor-pointer"
+              >
+                <span>Specifications</span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    openAccordion === 'specs' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {openAccordion === 'specs' && (
+                <div className="pb-5">
+                  <ul className="space-y-2 text-sm text-[#333333]">
+                    {product.specs.map((spec) => (
+                      <li key={spec} className="flex items-start gap-2.5">
+                        <Check className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
+                        <span>{spec}</span>
+                      </li>
+                    ))}
+                    <li className="pt-1 text-xs text-[#767677] tabular-nums">SKU: {product.sku}</li>
+                  </ul>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <button
+                type="button"
+                aria-expanded={openAccordion === 'description'}
+                onClick={() =>
+                  setOpenAccordion((prev) => (prev === 'description' ? null : 'description'))
+                }
+                className="flex w-full items-center justify-between py-4 text-left text-xs font-bold uppercase tracking-[0.12em] text-black cursor-pointer"
+              >
+                <span>Description &amp; Craft</span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    openAccordion === 'description' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {openAccordion === 'description' && (
+                <div className="pb-5 text-sm leading-relaxed text-[#333333] space-y-2">
+                  <p>{product.description}</p>
+                  <p className="text-xs text-[#666666]">
+                    Designed for {product.sportLabel} · {product.gender.toUpperCase()} fit profile.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <button
+                type="button"
+                aria-expanded={openAccordion === 'delivery'}
+                onClick={() => setOpenAccordion((prev) => (prev === 'delivery' ? null : 'delivery'))}
+                className="flex w-full items-center justify-between py-4 text-left text-xs font-bold uppercase tracking-[0.12em] text-black cursor-pointer"
+              >
+                <span>Delivery &amp; Returns</span>
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    openAccordion === 'delivery' ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+              {openAccordion === 'delivery' && (
+                <div className="pb-5 text-sm leading-relaxed text-[#333333] space-y-2">
+                  <p>
+                    Orders placed before 2 PM ship the same business day. Standard shipping is free
+                    over $100 (or with code <strong>FREESHIP</strong>).
+                  </p>
+                  <p>
+                    Returns and size exchanges are complimentary within 60 days on unworn items in
+                    original packaging.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Reviews Section */}
-      <section className="mt-20 border-t border-[#E5E5E5] pt-14">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1.2fr_1fr]">
-          <div>
-            <h2 className="font-display text-3xl font-extrabold uppercase tracking-tight text-black">
-              Customer Reviews ({productReviews.length})
-            </h2>
-            {productReviews.length === 0 ? (
-              <p className="mt-4 text-sm text-[#666666]">
-                No written reviews yet. Be the first athlete to share feedback on {product.name}.
+      {/* Complete the Look — Cross-category outfit pairing */}
+      {completeTheLook.length > 0 && (
+        <section className="mt-20 border-t border-[#E5E5E5] pt-14">
+          <div className="flex items-end justify-between gap-4 mb-7">
+            <div>
+              <h2 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-black">
+                Complete the Look
+              </h2>
+              <p className="mt-1 text-sm text-[#666666]">
+                Pair {product.name} with complementary apparel and carry gear.
               </p>
-            ) : (
-              <ul className="mt-6 divide-y divide-[#EFEFEF]">
-                {productReviews.map((rev) => (
-                  <li key={rev.id} className="py-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`h-3.5 w-3.5 ${
-                              i < rev.rating ? 'fill-black text-black' : 'text-[#D4D4D4]'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <span className="text-xs text-[#767677] tabular-nums">{rev.createdAt}</span>
-                    </div>
-                    <h3 className="mt-2 text-sm font-bold text-[#111111]">{rev.title}</h3>
-                    <p className="mt-1 text-sm text-[#444444] leading-relaxed">{rev.comment}</p>
-                    <p className="mt-2 text-xs text-[#767677]">
-                      {rev.authorName}
-                      {rev.verified ? ' · Verified Buyer' : ''}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {/* Write a review form */}
-          <form
-            onSubmit={handleReviewSubmit}
-            className="bg-[#F5F5F5] p-6 sm:p-8 space-y-4 self-start"
-          >
-            <h3 className="font-display text-2xl font-bold uppercase text-black">
-              Write a Review
-            </h3>
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-black mb-1.5">
-                Rating
-              </label>
-              <div className="flex items-center gap-1.5">
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    onClick={() => setReviewRating(star)}
-                    aria-label={`Rate ${star} stars`}
-                    className="p-1 cursor-pointer"
-                  >
-                    <Star
-                      className={`h-5 w-5 ${
-                        star <= reviewRating ? 'fill-black text-black' : 'text-[#BDBDBD]'
-                      }`}
-                    />
-                  </button>
-                ))}
-              </div>
             </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-black mb-1.5">
-                Your Name
-              </label>
-              <input
-                type="text"
-                value={reviewName}
-                onChange={(e) => setReviewName(e.target.value)}
-                placeholder="Alex M."
-                className="h-10 w-full border border-[#D4D4D4] bg-white px-3 text-sm outline-none focus:border-black"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-black mb-1.5">
-                Headline
-              </label>
-              <input
-                type="text"
-                value={reviewTitle}
-                onChange={(e) => setReviewTitle(e.target.value)}
-                placeholder="Great fit and cushion"
-                className="h-10 w-full border border-[#D4D4D4] bg-white px-3 text-sm outline-none focus:border-black"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-black mb-1.5">
-                Review
-              </label>
-              <textarea
-                rows={4}
-                value={reviewComment}
-                onChange={(e) => setReviewComment(e.target.value)}
-                placeholder="Share fit, comfort, and performance notes..."
-                className="w-full border border-[#D4D4D4] bg-white p-3 text-sm outline-none focus:border-black resize-none"
-              />
-            </div>
-
-            {reviewError && <p className="text-xs text-red-600">{reviewError}</p>}
-
-            <button
-              type="submit"
-              className="h-11 w-full bg-black text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+            <Link
+              to={`/catalog?sport=${product.sport}`}
+              className="text-xs font-bold uppercase tracking-[0.1em] text-black underline underline-offset-4 hover:opacity-70 whitespace-nowrap"
             >
-              Submit Review
-            </button>
-          </form>
-        </div>
-      </section>
+              Shop {product.sportLabel}
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            {completeTheLook.map((item) => (
+              <ProductCard key={item.id} product={item} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* adidas-style Ratings Breakdown, Fit Meter & Reviews */}
+      <ProductReviewsSection
+        product={product}
+        reviews={productReviews}
+        defaultAuthorName={user ? `${user.firstName} ${user.lastName}` : ''}
+        onSubmitReview={handleReviewSubmit}
+      />
 
       {/* Related Products */}
       {related.length > 0 && (
@@ -480,6 +519,58 @@ export const ProductDetailPage: React.FC = () => {
           </div>
         </section>
       )}
+
+      {/* Recently Viewed */}
+      <div className="mt-12 -mx-4 sm:-mx-6 lg:-mx-10">
+        <RecentlyViewedStrip products={recentlyViewed} />
+      </div>
+
+      {/* Sticky Bottom Add-to-Bag Bar */}
+      {showStickyBar && (
+        <div
+          role="region"
+          aria-label="Quick add to bag"
+          className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#E5E5E5] bg-white/98 backdrop-blur-sm shadow-[0_-4px_20px_rgba(0,0,0,0.06)] print:hidden"
+        >
+          <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-10">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="hidden sm:block h-11 w-14 shrink-0 overflow-hidden bg-[#F5F5F5]">
+                <SafeImage
+                  src={product.images[0]}
+                  alt={product.name}
+                  className="h-full w-full object-cover"
+                />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold uppercase tracking-wide text-black truncate">
+                  {product.name}
+                </p>
+                <p className="text-[11px] text-[#666666] truncate tabular-nums">
+                  {activeColor} · {activeSize} · ${product.price}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={product.stock === 0}
+              onClick={handleAddToBag}
+              className="h-10 shrink-0 bg-black px-5 sm:px-7 text-xs font-bold uppercase tracking-[0.12em] text-white hover:bg-neutral-800 disabled:bg-neutral-400 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {product.stock === 0 ? 'Sold Out' : `Add to Bag · $${product.price * quantity}`}
+            </button>
+          </div>
+        </div>
+      )}
+
+      <ImageLightboxModal
+        isOpen={lightboxOpen}
+        images={product.images}
+        initialIndex={selectedImg}
+        productName={product.name}
+        onClose={() => setLightboxOpen(false)}
+        onSelectIndex={(idx) => setSelectedImg(idx)}
+      />
+
       <SizeGuideModal
         isOpen={sizeGuideOpen}
         onClose={() => setSizeGuideOpen(false)}

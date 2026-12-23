@@ -57,6 +57,7 @@ export interface Review {
   title: string;
   comment: string;
   verified: boolean;
+  fitRating?: 'small' | 'true' | 'large';
   status?: 'approved' | 'hidden';
   createdAt: string;
 }
