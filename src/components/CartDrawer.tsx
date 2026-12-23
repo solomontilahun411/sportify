@@ -1,14 +1,20 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
+import { ArrowRight, Check, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useStore } from '../context/StoreContext';
+import type { Product } from '../types/store';
+import { getBagUpsells, getShippingBarState } from '../utils/bagAndSeoLogic';
+import { computePointsEarned } from '../utils/checkoutLogic';
 import { SafeImage } from './SafeImage';
 
 export const CartDrawer: React.FC = () => {
+  const { products } = useStore();
   const {
     items,
     isOpen,
     closeCart,
+    addToCart,
     removeItem,
     updateQuantity,
     subtotal,
@@ -25,10 +31,23 @@ export const CartDrawer: React.FC = () => {
   const [promoInput, setPromoInput] = useState('');
   const [promoMsg, setPromoMsg] = useState<{ ok: boolean; message: string } | null>(null);
 
+  const shippingState = getShippingBarState(subtotal, discount, freeShippingThreshold);
+  const upsells = useMemo(
+    () => getBagUpsells(products, items, shippingState.remaining, 3),
+    [products, items, shippingState.remaining]
+  );
+  const pointsPreview = computePointsEarned(total);
+
   if (!isOpen) return null;
 
-  const remainingForFree = Math.max(0, freeShippingThreshold - (subtotal - discount));
-  const progressPct = Math.min(100, Math.round(((subtotal - discount) / freeShippingThreshold) * 100));
+  const handleQuickAddUpsell = (product: Product) => {
+    addToCart(product, {
+      size: product.sizes[0] ?? 'One Size',
+      color: product.colors[0]?.name ?? 'Default',
+      quantity: 1,
+      openDrawer: true,
+    });
+  };
 
   const handleApplyPromo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -75,18 +94,36 @@ export const CartDrawer: React.FC = () => {
 
         {/* Free shipping progress */}
         {items.length > 0 && (
-          <div className="border-b border-[#EFEFEF] bg-[#F5F5F5] px-6 py-3">
-            <p className="text-xs text-[#111111] tabular-nums">
-              {remainingForFree === 0
-                ? 'You have unlocked complimentary standard shipping.'
-                : `Add $${remainingForFree.toFixed(0)} more for free standard shipping.`}
-            </p>
-            <div className="mt-2 h-1 w-full bg-[#DCDCDC]">
+          <div className="border-b border-[#EFEFEF] bg-[#F5F5F5] px-6 py-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs text-[#111111]">
+              <p className="inline-flex items-center gap-1.5 font-medium tabular-nums">
+                {shippingState.unlocked && (
+                  <Check className="h-3.5 w-3.5 text-[#467867] shrink-0" />
+                )}
+                <span>
+                  {shippingState.unlocked
+                    ? 'You unlocked free standard shipping!'
+                    : `Add $${shippingState.remaining.toFixed(0)} more for free shipping.`}
+                </span>
+              </p>
+              <span className="text-[11px] font-bold text-[#555555] tabular-nums shrink-0">
+                {shippingState.percent}%
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full bg-[#DCDCDC] overflow-hidden">
               <div
-                className="h-full bg-black transition-all duration-300"
-                style={{ width: `${progressPct}%` }}
+                className={`h-full transition-all duration-300 ${
+                  shippingState.unlocked ? 'bg-[#467867]' : 'bg-black'
+                }`}
+                style={{ width: `${shippingState.percent}%` }}
               />
             </div>
+            {shippingState.winter20Remaining > 0 && shippingState.unlocked && !coupon && (
+              <p className="mt-1.5 text-[11px] text-[#555555] tabular-nums">
+                Add ${shippingState.winter20Remaining.toFixed(0)} more to qualify for{' '}
+                <strong className="text-black">WINTER20</strong> (20% off $120+).
+              </p>
+            )}
           </div>
         )}
 
@@ -178,6 +215,55 @@ export const CartDrawer: React.FC = () => {
               ))}
             </ul>
           )}
+
+          {/* Quick Upsell Suggestions */}
+          {items.length > 0 && upsells.length > 0 && (
+            <div className="mt-6 border-t border-[#EFEFEF] pt-5 pb-2">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-black mb-3">
+                Pair With Your Bag
+              </p>
+              <div className="space-y-2.5">
+                {upsells.map((rec) => (
+                  <div
+                    key={rec.id}
+                    className="flex items-center gap-3 border border-[#EFEFEF] bg-[#FAFAFA] p-2 hover:border-[#D4D4D4] transition-colors"
+                  >
+                    <Link
+                      to={`/product/${rec.slug}`}
+                      onClick={closeCart}
+                      className="h-14 w-16 shrink-0 overflow-hidden bg-[#F0F0F0]"
+                    >
+                      <SafeImage
+                        src={rec.images[0]}
+                        alt={rec.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                      <Link
+                        to={`/product/${rec.slug}`}
+                        onClick={closeCart}
+                        className="block text-xs font-semibold text-black hover:underline truncate"
+                      >
+                        {rec.name}
+                      </Link>
+                      <p className="text-[11px] text-[#666666] tabular-nums">
+                        ${rec.price} · {rec.categoryLabel}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickAddUpsell(rec)}
+                      aria-label={`Add ${rec.name} to bag`}
+                      className="h-8 shrink-0 border border-black bg-white px-2.5 text-[11px] font-bold uppercase tracking-wider text-black hover:bg-black hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Summary & Checkout */}
@@ -242,6 +328,11 @@ export const CartDrawer: React.FC = () => {
                 <span>Total</span>
                 <span>${total.toFixed(2)}</span>
               </div>
+              {pointsPreview > 0 && (
+                <p className="text-[11px] text-[#467867] font-medium tabular-nums">
+                  You’ll earn +{pointsPreview} Sportify Club points on this order.
+                </p>
+              )}
             </div>
 
             <button
