@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Check } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BrandLogo } from './BrandLogo';
+import { PWAInstallButton } from './PWAInstallButton';
 
 const FOOTER_GROUPS = [
   {
@@ -171,6 +172,9 @@ export const Footer: React.FC = () => {
               </ul>
               <div className="mt-7">
                 <BrandLogo inverted size="sm" />
+                <div>
+                  <PWAInstallButton variant="footer" />
+                </div>
               </div>
             </div>
           </div>

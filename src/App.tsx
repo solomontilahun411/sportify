@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { CartDrawer } from './components/CartDrawer';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { RouteSeo } from './components/RouteSeo';
 import { ToastContainer } from './components/ToastContainer';
 import { AuthProvider } from './context/AuthContext';
@@ -94,6 +95,7 @@ export default function App() {
               <Footer />
               <CartDrawer />
               <ToastContainer />
+              <OfflineIndicator />
             </div>
           </CartProvider>
         </AuthProvider>

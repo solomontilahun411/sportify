@@ -141,10 +141,17 @@ SIMPLE_JWT = {
 }
 
 CORS_ALLOWED_ORIGINS = [
-    origin.strip()
-    for origin in os.environ.get("FRONTEND_URL", "http://localhost:3000").split(",")
+    origin.strip().rstrip("/")
+    for origin in os.environ.get(
+        "FRONTEND_URL",
+        "https://sportify-eosin-five.vercel.app,http://localhost:3000",
+    ).split(",")
     if origin.strip()
 ]
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    CORS_ALLOWED_ORIGINS
+    + ([f"https://{RENDER_EXTERNAL_HOSTNAME}"] if RENDER_EXTERNAL_HOSTNAME else [])
+))
 CORS_ALLOW_CREDENTIALS = True
 
 LANGUAGE_CODE = "en-us"

@@ -3,12 +3,14 @@
  * Reads base URL from VITE_API_URL. When unset, callers fall back to local persistence.
  */
 
+import { normalizeApiBaseUrl } from '../utils/pwaLogic';
+
 const TOKEN_ACCESS_KEY = 'sportify_jwt_access';
 const TOKEN_REFRESH_KEY = 'sportify_jwt_refresh';
 
-export const API_BASE_URL: string = (
+export const API_BASE_URL: string = normalizeApiBaseUrl(
   import.meta.env.VITE_API_URL ?? ''
-).trim().replace(/\/+$/, '');
+);
 
 export function isApiEnabled(): boolean {
   return API_BASE_URL.length > 0;
