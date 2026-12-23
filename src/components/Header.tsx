@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   ChevronDown,
+  ChevronRight,
   Heart,
   Menu,
   Search,
@@ -14,17 +15,12 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
+import { MEGA_MENUS } from '../data/megaMenuData';
 import { BrandLogo } from './BrandLogo';
 import { SafeImage } from './SafeImage';
 import { searchProducts } from '../utils/storeAnalytics';
 
-const NAV_LINKS = [
-  { label: 'Men', to: '/catalog?gender=men' },
-  { label: 'Women', to: '/catalog?gender=women' },
-  { label: 'Kids', to: '/catalog?gender=kids' },
-  { label: 'Sale', to: '/catalog?sale=true' },
-  { label: 'Sports', to: '/catalog?sort=popular' },
-];
+const NAV_LINKS = MEGA_MENUS.map((m) => ({ id: m.id, label: m.label, to: m.to }));
 
 export const Header: React.FC = () => {
   const { products } = useStore();
@@ -38,19 +34,51 @@ export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [activeMegaId, setActiveMegaId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
   const searchWrapRef = useRef<HTMLDivElement>(null);
+  const megaWrapRef = useRef<HTMLElement>(null);
+  const megaCloseTimerRef = useRef<number | null>(null);
+
+  const activeMega = useMemo(
+    () => MEGA_MENUS.find((m) => m.id === activeMegaId) ?? null,
+    [activeMegaId]
+  );
+
+  const scheduleMegaClose = () => {
+    if (megaCloseTimerRef.current) window.clearTimeout(megaCloseTimerRef.current);
+    megaCloseTimerRef.current = window.setTimeout(() => setActiveMegaId(null), 160);
+  };
+
+  const openMegaMenu = (id: string) => {
+    if (megaCloseTimerRef.current) window.clearTimeout(megaCloseTimerRef.current);
+    setActiveMegaId(id);
+  };
 
   useEffect(() => {
     setMobileMenuOpen(false);
     setMobileSearchOpen(false);
     setSearchOpen(false);
     setBannerOpen(false);
+    setActiveMegaId(null);
     setActiveIndex(-1);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveMegaId(null);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('keydown', handleKey);
+      if (megaCloseTimerRef.current) window.clearTimeout(megaCloseTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (searchOpen) {
@@ -119,7 +147,11 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-white border-b border-[#E5E5E5] print:hidden">
+    <header
+      ref={megaWrapRef}
+      onMouseLeave={scheduleMegaClose}
+      className="sticky top-0 z-40 w-full bg-white border-b border-[#E5E5E5] print:hidden"
+    >
       {/* Slim Announcement Bar (hidden on narrow mobile scroll via compact height) */}
       {!bannerDismissed && (
         <div className="relative hidden sm:block bg-black text-white">
@@ -197,17 +229,36 @@ export const Header: React.FC = () => {
           </Link>
         </div>
 
-        {/* Center: Primary navigation links (5 concise single-line links) */}
-        <nav aria-label="Primary" className="hidden lg:flex items-center gap-7">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.label}
-              to={link.to}
-              className="text-[13px] font-semibold tracking-[0.08em] uppercase text-[#111111] hover:underline underline-offset-[18px] decoration-2 whitespace-nowrap shrink-0 py-1"
-            >
-              {link.label}
-            </Link>
-          ))}
+        {/* Center: Primary navigation links (5 concise single-line links with desktop Mega Menu) */}
+        <nav aria-label="Primary" className="hidden lg:flex items-center gap-7 h-full">
+          {NAV_LINKS.map((link) => {
+            const isOpen = activeMegaId === link.id;
+            return (
+              <div
+                key={link.id}
+                onMouseEnter={() => openMegaMenu(link.id)}
+                className="relative flex items-center h-full"
+              >
+                <Link
+                  to={link.to}
+                  aria-expanded={isOpen}
+                  aria-haspopup="true"
+                  onFocus={() => openMegaMenu(link.id)}
+                  onClick={() => setActiveMegaId(null)}
+                  className={`inline-flex items-center gap-1 text-[13px] font-semibold tracking-[0.08em] uppercase text-[#111111] whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
+                    isOpen ? 'border-black' : 'border-transparent hover:border-black'
+                  }`}
+                >
+                  <span>{link.label}</span>
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                      isOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </Link>
+              </div>
+            );
+          })}
         </nav>
 
         {/* Right: Search, Account, Wishlist, Shopping Bag */}
@@ -406,6 +457,90 @@ export const Header: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* Desktop Mega Menu Panel */}
+      {activeMega && (
+        <div
+          role="region"
+          aria-label={`${activeMega.label} category menu`}
+          onMouseEnter={() => openMegaMenu(activeMega.id)}
+          onMouseLeave={scheduleMegaClose}
+          className="hidden lg:block absolute left-0 right-0 top-full z-40 border-b border-[#E5E5E5] bg-white shadow-xl"
+        >
+          <div className="mx-auto grid max-w-[1440px] grid-cols-[1fr_320px] gap-10 px-10 py-8">
+            <div className="grid grid-cols-3 gap-8">
+              {activeMega.columns.map((col) => (
+                <div key={col.heading}>
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-black mb-3.5">
+                    {col.heading}
+                  </p>
+                  <ul className="space-y-2.5">
+                    {col.links.map((item) => (
+                      <li key={item.label}>
+                        <Link
+                          to={item.to}
+                          onClick={() => setActiveMegaId(null)}
+                          className={`inline-flex items-center gap-1 text-[13px] hover:underline underline-offset-4 transition-colors ${
+                            item.highlight
+                              ? 'font-bold text-[#467867]'
+                              : 'text-[#444444] hover:text-black'
+                          }`}
+                        >
+                          <span>{item.label}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            <Link
+              to={activeMega.featured.to}
+              onClick={() => setActiveMegaId(null)}
+              className="group flex flex-col bg-[#F5F5F5] border border-[#E5E5E5] hover:border-black transition-colors"
+            >
+              <div className="aspect-[16/10] w-full overflow-hidden bg-[#EAEAEA]">
+                <SafeImage
+                  src={activeMega.featured.image}
+                  alt={activeMega.featured.title}
+                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                />
+              </div>
+              <div className="p-4">
+                <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#666666]">
+                  {activeMega.featured.eyebrow}
+                </p>
+                <p className="mt-1 text-sm font-bold text-black">{activeMega.featured.title}</p>
+                <p className="mt-1 text-xs text-[#555555] leading-snug">
+                  {activeMega.featured.subtitle}
+                </p>
+                <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-black">
+                  Explore <ChevronRight className="h-3.5 w-3.5" />
+                </span>
+              </div>
+            </Link>
+          </div>
+          <div className="border-t border-[#F0F0F0] bg-[#FAFAFA]">
+            <div className="mx-auto flex max-w-[1440px] items-center justify-between px-10 py-2.5 text-xs">
+              <Link
+                to={activeMega.to}
+                onClick={() => setActiveMegaId(null)}
+                className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-black hover:underline underline-offset-4"
+              >
+                Shop All {activeMega.label} <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setActiveMegaId(null)}
+                className="text-[#666666] hover:text-black cursor-pointer"
+              >
+                Close menu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Mobile Navigation Drawer */}
       {mobileMenuOpen && (

@@ -6,7 +6,9 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { ArticleModal } from '../components/ArticleModal';
+import { HeroCarousel } from '../components/HeroCarousel';
 import { ProductCard } from '../components/ProductCard';
+import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { SafeImage } from '../components/SafeImage';
 import { useStore } from '../context/StoreContext';
 import {
@@ -16,6 +18,7 @@ import {
   SPORTS_CATEGORIES,
 } from '../data/catalogData';
 import type { EditorialArticle, ProductCategory } from '../types/store';
+import { getRecentlyViewedProducts, loadRecentlyViewedIds } from '../utils/adidasStorefront';
 
 const LATEST_TABS: { id: 'all' | ProductCategory; label: string }[] = [
   { id: 'all', label: 'All Drops' },
@@ -42,6 +45,11 @@ export const HomePage: React.FC = () => {
       .slice(0, 8);
   }, [activeTab, products]);
 
+  const recentlyViewed = useMemo(() => {
+    const ids = loadRecentlyViewedIds();
+    return getRecentlyViewedProducts(products, ids, undefined, 4);
+  }, [products]);
+
   const scrollSports = (dir: 'left' | 'right') => {
     if (!sportsScrollRef.current) return;
     sportsScrollRef.current.scrollBy({
@@ -56,80 +64,15 @@ export const HomePage: React.FC = () => {
       <div className="w-full border-b border-[#E5E5E5] bg-[#F5F5F5]">
         <Link
           to="/catalog?sale=true"
-          className="mx-auto flex h-10 max-w-[1440px] items-center justify-center px-6 text-xs font-medium text-[#111111] hover:underline underline-offset-4 relative"
+          className="mx-auto flex min-h-10 max-w-[1440px] items-center justify-center px-4 py-2 text-center text-[11px] sm:text-xs font-medium text-[#111111] hover:underline underline-offset-4 leading-snug"
         >
           <span>Holiday offer: Save up to 20% extra on orders over $120 with code WINTER20.</span>
           <ArrowRight className="ml-2 h-3.5 w-3.5 shrink-0" />
         </Link>
       </div>
 
-      {/* HERO SECTION — Inspired by the Spezial full-bleed dark editorial hero */}
-      <section className="relative w-full overflow-hidden bg-[#121210] min-h-[500px] sm:min-h-[560px] lg:min-h-[620px] flex items-end">
-        <div className="absolute inset-0 flex items-center justify-center overflow-hidden">
-          <SafeImage
-            src={ASSETS.heroSneaker}
-            alt="Apex Retro Low suede sneakers in warm taupe and chalk"
-            loading="eager"
-            className="h-full w-full object-cover object-center scale-[1.08]"
-          />
-          {/* Measured contrast scrims so left copy and right display mark maintain crisp WCAG contrast */}
-          <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/25 to-black/70" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
-        </div>
-
-        <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col justify-between gap-10 px-6 pb-12 pt-20 sm:px-8 lg:flex-row lg:items-end lg:px-12 lg:pb-16">
-          {/* Left Headline Stack + Gender CTAs */}
-          <div className="max-w-lg">
-            <p className="inline-block bg-white px-2.5 py-1 text-xs font-bold tracking-[0.14em] uppercase text-black">
-              Winter Campaign
-            </p>
-            <h1 className="mt-3 font-display text-5xl sm:text-6xl lg:text-7xl font-extrabold uppercase tracking-tight text-white leading-[0.96] headline-balance">
-              Built For Every Stride
-            </h1>
-            <p className="mt-3 max-w-md text-[15px] sm:text-base text-neutral-100 leading-relaxed bg-black/50 px-3 py-2 backdrop-blur-[2px]">
-              Minimalist suede icons, carbon-plate runners, and heavyweight knit layers crafted for
-              daily movement.
-            </p>
-
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <Link
-                to="/catalog?gender=men"
-                className="inline-flex h-11 items-center gap-3 bg-white px-5 text-xs font-bold tracking-[0.12em] uppercase text-black transition-colors hover:bg-neutral-200 whitespace-nowrap"
-              >
-                <span>Men</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/catalog?gender=women"
-                className="inline-flex h-11 items-center gap-3 bg-white px-5 text-xs font-bold tracking-[0.12em] uppercase text-black transition-colors hover:bg-neutral-200 whitespace-nowrap"
-              >
-                <span>Women</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link
-                to="/catalog?gender=kids"
-                className="inline-flex h-11 items-center gap-3 bg-white px-5 text-xs font-bold tracking-[0.12em] uppercase text-black transition-colors hover:bg-neutral-200 whitespace-nowrap"
-              >
-                <span>Kids</span>
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
-
-          {/* Right Signature Display Label echoing "SPEZIAL" */}
-          <div className="hidden sm:block text-right">
-            <p className="font-display text-6xl lg:text-8xl font-extrabold uppercase tracking-tight text-white leading-none select-none">
-              APEX
-            </p>
-            <Link
-              to="/product/apex-retro-low"
-              className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.12em] uppercase text-white underline underline-offset-4 hover:text-neutral-300"
-            >
-              Explore Apex Retro Low <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      </section>
+      {/* HERO CAROUSEL — Multi-slide adidas-style editorial campaign */}
+      <HeroCarousel />
 
       {/* PROMOTIONAL BANNER — Full-width crisp black UP TO 50% OFF band */}
       <section className="w-full bg-black text-white">
@@ -243,6 +186,63 @@ export const HomePage: React.FC = () => {
             <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
               Shop Now
             </span>
+          </Link>
+        </div>
+      </section>
+
+      {/* SPLIT DUAL CAMPAIGN BANNER — adidas-style Men vs Women editorial split */}
+      <section className="mx-auto max-w-[1440px] px-4 pb-14 sm:px-6 lg:px-10">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Link
+            to="/catalog?gender=men"
+            className="group relative flex min-h-[360px] sm:min-h-[420px] items-end overflow-hidden bg-[#121210]"
+          >
+            <SafeImage
+              src={ASSETS.sportFootball}
+              alt="Men's performance football and athletic collection campaign"
+              className="absolute inset-0 h-full w-full object-cover object-[50%_22%] transition-transform duration-700 group-hover:scale-[1.04]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+            <div className="relative z-10 p-7 sm:p-9 text-white">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-200">
+                Performance Edit
+              </p>
+              <h2 className="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight leading-none">
+                Men’s Collection
+              </h2>
+              <p className="mt-2 max-w-xs text-sm text-neutral-200 leading-snug">
+                Pitch boots, weather shells, carbon runners, and terrace staples.
+              </p>
+              <span className="mt-4 inline-flex h-10 items-center gap-2 bg-white px-5 text-xs font-bold uppercase tracking-[0.12em] text-black transition-colors group-hover:bg-neutral-200">
+                Shop Men <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </div>
+          </Link>
+
+          <Link
+            to="/catalog?gender=women"
+            className="group relative flex min-h-[360px] sm:min-h-[420px] items-end overflow-hidden bg-[#121210]"
+          >
+            <SafeImage
+              src={ASSETS.knitApparel}
+              alt="Women's Meridian knitwear and studio training campaign"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+            <div className="relative z-10 p-7 sm:p-9 text-white">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-neutral-200">
+                Studio to Street
+              </p>
+              <h2 className="mt-1.5 font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight leading-none">
+                Women’s Collection
+              </h2>
+              <p className="mt-2 max-w-xs text-sm text-neutral-200 leading-snug">
+                Heavyweight rib knit layers, seamless sets, and trail silhouettes.
+              </p>
+              <span className="mt-4 inline-flex h-10 items-center gap-2 bg-white px-5 text-xs font-bold uppercase tracking-[0.12em] text-black transition-colors group-hover:bg-neutral-200">
+                Shop Women <ArrowRight className="h-3.5 w-3.5" />
+              </span>
+            </div>
           </Link>
         </div>
       </section>
@@ -397,6 +397,9 @@ export const HomePage: React.FC = () => {
           ))}
         </div>
       </section>
+
+      {/* RECENTLY VIEWED PRODUCTS (renders once user views product detail pages) */}
+      <RecentlyViewedStrip products={recentlyViewed} />
 
       {/* QUICK DIRECTORY MATRIX — Echoing reference Seasonal Footwear / Winter Wardrobe columns */}
       <section className="mx-auto max-w-[1440px] border-t border-[#EFEFEF] px-4 py-14 sm:px-6 lg:px-10">
