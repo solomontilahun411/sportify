@@ -72,6 +72,72 @@ export const ProductDetailPage: React.FC = () => {
   }, [product?.id]);
 
   useEffect(() => {
+    if (!product) return;
+    const title = `${product.name} — ${product.categoryLabel} | SPORTIFY`;
+    const desc = `${product.subtitle}. ${product.description}`.slice(0, 158);
+    const url = `${window.location.origin}/product/${product.slug}`;
+
+    document.title = title;
+    const setMeta = (selector: string, attrs: Record<string, string>) => {
+      let el = document.head.querySelector(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        document.head.appendChild(el);
+      }
+      Object.entries(attrs).forEach(([k, v]) => el!.setAttribute(k, v));
+    };
+    setMeta('meta[name="description"]', { name: 'description', content: desc });
+    setMeta('meta[property="og:title"]', { property: 'og:title', content: title });
+    setMeta('meta[property="og:description"]', { property: 'og:description', content: desc });
+    setMeta('meta[property="og:url"]', { property: 'og:url', content: url });
+    setMeta('meta[name="twitter:title"]', { name: 'twitter:title', content: title });
+    setMeta('meta[name="twitter:description"]', { name: 'twitter:description', content: desc });
+
+    let canonical = document.head.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', url);
+
+    const scriptId = 'sportify-product-jsonld';
+    let script = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (!script) {
+      script = document.createElement('script');
+      script.id = scriptId;
+      script.type = 'application/ld+json';
+      document.head.appendChild(script);
+    }
+    script.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: product.name,
+      description: product.description,
+      sku: product.sku,
+      brand: { '@type': 'Brand', name: 'SPORTIFY' },
+      offers: {
+        '@type': 'Offer',
+        url,
+        priceCurrency: 'USD',
+        price: product.price,
+        availability:
+          product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      },
+      aggregateRating: {
+        '@type': 'AggregateRating',
+        ratingValue: product.rating,
+        reviewCount: Math.max(1, product.reviewCount),
+      },
+    });
+
+    return () => {
+      const existing = document.getElementById(scriptId);
+      if (existing) existing.remove();
+    };
+  }, [product]);
+
+  useEffect(() => {
     const node = primaryCtaRef.current;
     if (!node || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
