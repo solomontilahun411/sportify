@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import type { Product } from '../types/store';
 import { getBagUpsells, getShippingBarState } from '../utils/bagAndSeoLogic';
@@ -12,6 +13,7 @@ import { SafeImage } from './SafeImage';
 export const CartDrawer: React.FC = () => {
   const { products } = useStore();
   const { formatPrice } = useCurrency();
+  const { t } = useLanguage();
   const {
     items,
     isOpen,
@@ -78,7 +80,7 @@ export const CartDrawer: React.FC = () => {
           <div className="flex items-center gap-2.5">
             <ShoppingBag className="h-5 w-5 text-black" />
             <h2 className="font-display text-2xl font-bold tracking-wide uppercase text-black">
-              Your Bag
+              {t('cart.title')}
             </h2>
             <span className="text-sm text-[#666666] tabular-nums">
               ({items.reduce((s, i) => s + i.quantity, 0)})
@@ -135,17 +137,17 @@ export const CartDrawer: React.FC = () => {
             <div className="flex h-full flex-col items-center justify-center text-center py-12">
               <ShoppingBag className="h-10 w-10 text-[#BDBDBD] mb-4" />
               <p className="font-display text-2xl font-bold uppercase text-[#111111]">
-                Your bag is empty
+                {t('cart.emptyTitle')}
               </p>
               <p className="mt-2 text-sm text-[#666666] max-w-xs">
-                Explore running shoes, basketball sneakers, and cold-weather training essentials.
+                {t('cart.emptySub')}
               </p>
               <Link
                 to="/catalog"
                 onClick={closeCart}
                 className="mt-6 inline-flex items-center gap-2 bg-black px-6 py-3 text-xs font-bold tracking-[0.12em] uppercase text-white hover:bg-neutral-800 transition-colors"
               >
-                Shop Collection <ArrowRight className="h-4 w-4" />
+                {t('cart.shopCollection')} <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           ) : (
@@ -222,7 +224,7 @@ export const CartDrawer: React.FC = () => {
           {items.length > 0 && upsells.length > 0 && (
             <div className="mt-6 border-t border-[#EFEFEF] pt-5 pb-2">
               <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-black mb-3">
-                Pair With Your Bag
+                {t('cart.pairWith')}
               </p>
               <div className="space-y-2.5">
                 {upsells.map((rec) => (
@@ -284,7 +286,7 @@ export const CartDrawer: React.FC = () => {
                     onClick={removeCoupon}
                     className="text-[#666666] hover:text-black underline cursor-pointer"
                   >
-                    Remove
+                    {t('cart.remove')}
                   </button>
                 </div>
               ) : (
@@ -300,7 +302,7 @@ export const CartDrawer: React.FC = () => {
                     type="submit"
                     className="h-10 border border-black px-4 text-xs font-semibold uppercase tracking-wider text-black hover:bg-black hover:text-white transition-colors cursor-pointer"
                   >
-                    Apply
+                    {t('cart.apply')}
                   </button>
                 </form>
               )}
@@ -313,21 +315,21 @@ export const CartDrawer: React.FC = () => {
 
             <div className="space-y-1.5 text-sm tabular-nums">
               <div className="flex justify-between text-[#555555]">
-                <span>Subtotal</span>
+                <span>{t('cart.subtotal')}</span>
                 <span>{formatPrice(subtotal)}</span>
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-[#467867] font-medium">
-                  <span>Discount</span>
+                  <span>{t('cart.discount')}</span>
                   <span>-{formatPrice(discount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-[#555555]">
-                <span>Shipping</span>
-                <span>{shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
+                <span>{t('cart.shipping')}</span>
+                <span>{shippingCost === 0 ? t('cart.free') : formatPrice(shippingCost)}</span>
               </div>
               <div className="flex justify-between border-t border-[#E5E5E5] pt-2.5 text-base font-bold text-black">
-                <span>Total</span>
+                <span>{t('cart.total')}</span>
                 <span>{formatPrice(total)}</span>
               </div>
               {pointsPreview > 0 && (
@@ -342,7 +344,7 @@ export const CartDrawer: React.FC = () => {
               onClick={handleCheckout}
               className="flex h-12 w-full items-center justify-between bg-black px-5 text-xs font-bold tracking-[0.14em] uppercase text-white transition-colors hover:bg-neutral-800 cursor-pointer"
             >
-              <span>Proceed to Checkout</span>
+              <span>{t('cart.checkout')}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
           </div>

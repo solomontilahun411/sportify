@@ -1,13 +1,21 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
+import type { TranslationKey } from '../utils/compareAndI18n';
 import { BrandLogo } from './BrandLogo';
 import { CurrencySwitcher } from './CurrencySwitcher';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { PWAInstallButton } from './PWAInstallButton';
 
-const FOOTER_GROUPS = [
+const FOOTER_GROUPS: {
+  titleKey: TranslationKey;
+  title: string;
+  links: { label: string; to: string }[];
+}[] = [
   {
+    titleKey: 'footer.products',
     title: 'Products',
     links: [
       { label: 'Running Shoes', to: '/catalog?category=running-shoes' },
@@ -20,6 +28,7 @@ const FOOTER_GROUPS = [
     ],
   },
   {
+    titleKey: 'footer.sports',
     title: 'Sports',
     links: [
       { label: 'Running', to: '/catalog?sport=running' },
@@ -31,6 +40,7 @@ const FOOTER_GROUPS = [
     ],
   },
   {
+    titleKey: 'footer.collections',
     title: 'Collections',
     links: [
       { label: 'Apex Retro', to: '/product/apex-retro-low' },
@@ -42,6 +52,7 @@ const FOOTER_GROUPS = [
     ],
   },
   {
+    titleKey: 'footer.support',
     title: 'Support',
     links: [
       { label: 'Order Tracking', to: '/orders' },
@@ -53,6 +64,7 @@ const FOOTER_GROUPS = [
     ],
   },
   {
+    titleKey: 'footer.companyInfo',
     title: 'Company Info',
     links: [
       { label: 'About SPORTIFY', to: '/about' },
@@ -66,6 +78,7 @@ const FOOTER_GROUPS = [
 
 export const Footer: React.FC = () => {
   const { subscribeNewsletter } = useStore();
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -85,10 +98,10 @@ export const Footer: React.FC = () => {
         <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-6 px-6 py-9 md:flex-row">
           <div className="text-center md:text-left">
             <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-wide uppercase leading-none">
-              Join Sportify Club &amp; Unlock More Rewards
+              {t('footer.clubHeading')}
             </h2>
             <p className="mt-2 text-sm text-white/90">
-              Early access to limited drops, member-only pricing, and complimentary standard shipping.
+              {t('footer.clubSub')}
             </p>
           </div>
 
@@ -101,7 +114,7 @@ export const Footer: React.FC = () => {
                   setEmail(e.target.value);
                   if (feedback) setFeedback(null);
                 }}
-                placeholder="Enter your email address"
+                placeholder={t('footer.emailPlaceholder')}
                 aria-label="Email address for newsletter"
                 className="h-11 flex-1 bg-white px-4 text-sm text-[#111111] placeholder-[#6B6B6B] outline-none focus:ring-2 focus:ring-black"
               />
@@ -109,7 +122,7 @@ export const Footer: React.FC = () => {
                 type="submit"
                 className="inline-flex h-11 items-center justify-center gap-2 bg-white px-6 text-xs font-bold tracking-[0.12em] uppercase text-black transition-colors hover:bg-black hover:text-white border border-black/15 cursor-pointer whitespace-nowrap shrink-0"
               >
-                <span>Sign Up</span>
+                <span>{t('footer.signUp')}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </form>
@@ -135,7 +148,7 @@ export const Footer: React.FC = () => {
             {FOOTER_GROUPS.map((group) => (
               <div key={group.title}>
                 <h3 className="text-xs font-bold tracking-[0.12em] uppercase text-white mb-4">
-                  {group.title}
+                  {t(group.titleKey)}
                 </h3>
                 <ul className="space-y-2.5">
                   {group.links.map((link) => (
@@ -155,7 +168,7 @@ export const Footer: React.FC = () => {
             {/* Follow Us & Brand Column */}
             <div>
               <h3 className="text-xs font-bold tracking-[0.12em] uppercase text-white mb-4">
-                Follow Us
+                {t('footer.followUs')}
               </h3>
               <ul className="space-y-2.5 text-[13px] text-neutral-400">
                 {['Instagram', 'X (Twitter)', 'YouTube', 'TikTok', 'Strava Club'].map((platform) => (
@@ -183,21 +196,24 @@ export const Footer: React.FC = () => {
           <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/15 pt-8 text-xs text-neutral-400 sm:flex-row">
             <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               <Link to="/orders" className="hover:text-white transition-colors">
-                Privacy Policy
+                {t('footer.privacy')}
               </Link>
               <Link to="/orders" className="hover:text-white transition-colors">
-                Terms and Conditions
+                {t('footer.terms')}
               </Link>
               <Link to="/orders" className="hover:text-white transition-colors">
-                Accessibility
+                {t('footer.accessibility')}
               </Link>
               <Link to="/orders" className="hover:text-white transition-colors">
-                Shipping &amp; Returns
+                {t('footer.shippingReturns')}
               </Link>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <LanguageSwitcher variant="footer" />
               <CurrencySwitcher variant="footer" />
-              <p className="tabular-nums">&copy; {new Date().getFullYear()} SPORTIFY Athletics. All rights reserved.</p>
+              <p className="tabular-nums">
+                &copy; {new Date().getFullYear()} SPORTIFY Athletics. {t('footer.rights')}
+              </p>
             </div>
           </div>
         </div>

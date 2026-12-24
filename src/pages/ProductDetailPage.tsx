@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  GitCompareArrows,
   Heart,
   Maximize2,
   Minus,
@@ -21,6 +22,7 @@ import { SafeImage } from '../components/SafeImage';
 import { SizeGuideModal } from '../components/SizeGuideModal';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useCompare } from '../context/CompareContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useStore } from '../context/StoreContext';
 import {
@@ -34,6 +36,7 @@ export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { products, reviews, addReviewAsync, loadProductReviews } = useStore();
   const { addToCart } = useCart();
+  const { isCompared, toggleCompare } = useCompare();
   const { formatPrice } = useCurrency();
   const { isWishlisted, toggleWishlist, user } = useAuth();
 
@@ -208,6 +211,7 @@ export const ProductDetailPage: React.FC = () => {
   const activeColor = selectedColor || product.colors[0]?.name || 'Default';
   const activeSize = selectedSize || product.sizes[0] || 'One Size';
   const wishlisted = isWishlisted(product.id);
+  const compared = isCompared(product.id);
 
   const handleAddToBag = () => {
     addToCart(product, {
@@ -440,6 +444,19 @@ export const ProductDetailPage: React.FC = () => {
               }`}
             >
               <Heart className={`h-5 w-5 ${wishlisted ? 'fill-current' : ''}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleCompare(product.id, product.name)}
+              aria-pressed={compared}
+              aria-label={compared ? 'Remove from compare' : 'Add to compare'}
+              title={compared ? 'Remove from compare' : 'Add to compare'}
+              className={`flex h-12 w-full sm:w-12 items-center justify-center border border-black transition-colors cursor-pointer shrink-0 ${
+                compared ? 'bg-black text-white' : 'bg-white text-black hover:bg-[#F5F5F5]'
+              }`}
+            >
+              <GitCompareArrows className="h-5 w-5" />
             </button>
           </div>
 

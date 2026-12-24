@@ -10,17 +10,30 @@ import {
   User,
   X,
   ArrowRight,
+  GitCompareArrows,
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useCompare } from '../context/CompareContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { MEGA_MENUS } from '../data/megaMenuData';
+import type { TranslationKey } from '../utils/compareAndI18n';
 import { BrandLogo } from './BrandLogo';
 import { CurrencySwitcher } from './CurrencySwitcher';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SafeImage } from './SafeImage';
 import { searchProducts } from '../utils/storeAnalytics';
+
+const NAV_KEY_MAP: Record<string, TranslationKey> = {
+  men: 'nav.men',
+  women: 'nav.women',
+  kids: 'nav.kids',
+  sale: 'nav.sale',
+  sports: 'nav.sports',
+};
 
 const NAV_LINKS = MEGA_MENUS.map((m) => ({ id: m.id, label: m.label, to: m.to }));
 
@@ -28,6 +41,8 @@ export const Header: React.FC = () => {
   const { products } = useStore();
   const { user, wishlist } = useAuth();
   const { itemCount, openCart } = useCart();
+  const { compareIds } = useCompare();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -163,7 +178,7 @@ export const Header: React.FC = () => {
               onClick={() => setBannerOpen((prev) => !prev)}
               className="inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] uppercase hover:text-neutral-300 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <span>Free standard shipping over $100 &amp; extended returns</span>
+              <span>{t('header.announcement')}</span>
               <ChevronDown
                 className={`h-3.5 w-3.5 transition-transform ${bannerOpen ? 'rotate-180' : ''}`}
               />
@@ -199,19 +214,29 @@ export const Header: React.FC = () => {
       <div className="hidden lg:block border-b border-[#F0F0F0] bg-white">
         <div className="mx-auto flex h-7 max-w-[1440px] items-center justify-end gap-5 px-8 text-[11px] text-[#555555]">
           <Link to="/orders" className="hover:text-black transition-colors whitespace-nowrap">
-            Orders &amp; returns
+            {t('header.ordersReturns')}
           </Link>
           <Link to="/catalog?sale=true" className="hover:text-black transition-colors whitespace-nowrap">
-            End of year sale
+            {t('header.endOfYearSale')}
           </Link>
+          {compareIds.length > 0 && (
+            <Link
+              to="/compare"
+              className="inline-flex items-center gap-1 font-semibold text-black hover:underline underline-offset-4 whitespace-nowrap tabular-nums"
+            >
+              <GitCompareArrows className="h-3 w-3" />
+              {t('header.compare')} ({compareIds.length})
+            </Link>
+          )}
           <Link
             to="/admin"
             className="inline-flex items-center gap-1 hover:text-black transition-colors whitespace-nowrap"
           >
             <ShieldCheck className="h-3 w-3" />
-            Admin Console
+            {t('header.adminConsole')}
           </Link>
           <PWAInstallButton variant="utility" />
+          <LanguageSwitcher variant="header" />
           <CurrencySwitcher variant="header" />
         </div>
       </div>
@@ -253,7 +278,7 @@ export const Header: React.FC = () => {
                     isOpen ? 'border-black' : 'border-transparent hover:border-black'
                   }`}
                 >
-                  <span>{link.label}</span>
+                  <span>{NAV_KEY_MAP[link.id] ? t(NAV_KEY_MAP[link.id]) : link.label}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-150 ${
                       isOpen ? 'rotate-180' : ''
@@ -285,7 +310,7 @@ export const Header: React.FC = () => {
                   setSearchOpen(true);
                   setActiveIndex(-1);
                 }}
-                placeholder="Search gear, sport, SKU"
+                placeholder={t('header.searchPlaceholder')}
                 aria-label="Search products"
                 aria-expanded={searchOpen}
                 aria-controls="header-live-search-results"
@@ -584,12 +609,12 @@ export const Header: React.FC = () => {
               </form>
               <ul className="space-y-1 border-b border-[#E5E5E5] pb-5">
                 {NAV_LINKS.map((link) => (
-                  <li key={link.label}>
+                  <li key={link.id}>
                     <Link
                       to={link.to}
                       className="flex items-center justify-between py-3 text-base font-semibold tracking-wide uppercase text-[#111111] hover:pl-1 transition-all"
                     >
-                      {link.label}
+                      {NAV_KEY_MAP[link.id] ? t(NAV_KEY_MAP[link.id]) : link.label}
                       <ArrowRight className="h-4 w-4 text-[#767677]" />
                     </Link>
                   </li>
@@ -599,7 +624,7 @@ export const Header: React.FC = () => {
                     to="/catalog"
                     className="flex items-center justify-between py-3 text-base font-semibold tracking-wide uppercase text-[#111111]"
                   >
-                    Shop All
+                    {t('header.shopAll')}
                     <ArrowRight className="h-4 w-4 text-[#767677]" />
                   </Link>
                 </li>
@@ -607,23 +632,34 @@ export const Header: React.FC = () => {
               <ul className="space-y-2 pt-5 text-sm text-[#333333]">
                 <li>
                   <Link to="/account" className="block py-2 hover:text-black">
-                    {user ? `Account (${user.firstName})` : 'Sign In / Register'}
+                    {user ? `${user.firstName}` : t('header.signInRegister')}
                   </Link>
                 </li>
                 <li>
                   <Link to="/wishlist" className="block py-2 hover:text-black">
-                    Wishlist ({wishlist.length})
+                    {t('header.wishlist')} ({wishlist.length})
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/compare" className="flex items-center gap-2 py-2 hover:text-black">
+                    <GitCompareArrows className="h-4 w-4" />
+                    <span>
+                      {t('header.compare')} ({compareIds.length})
+                    </span>
                   </Link>
                 </li>
                 <li>
                   <Link to="/orders" className="block py-2 hover:text-black">
-                    Orders &amp; Tracking
+                    {t('header.ordersTracking')}
                   </Link>
                 </li>
                 <li>
                   <Link to="/admin" className="block py-2 font-medium text-black">
-                    Admin Console
+                    {t('header.adminConsole')}
                   </Link>
+                </li>
+                <li className="pt-2">
+                  <LanguageSwitcher variant="menu" />
                 </li>
                 <li>
                   <PWAInstallButton variant="menu" />

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { CartDrawer } from './components/CartDrawer';
+import { CompareBar } from './components/CompareBar';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -8,7 +9,9 @@ import { RouteSeo } from './components/RouteSeo';
 import { ToastContainer } from './components/ToastContainer';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { CompareProvider } from './context/CompareContext';
 import { CurrencyProvider } from './context/CurrencyContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { StoreProvider } from './context/StoreContext';
 import { HomePage } from './pages/HomePage';
 
@@ -36,6 +39,9 @@ const AdminDashboardPage = lazy(() =>
 const AboutPage = lazy(() => import('./pages/AboutPage').then((m) => ({ default: m.AboutPage })));
 const ContactPage = lazy(() =>
   import('./pages/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
+const ComparePage = lazy(() =>
+  import('./pages/ComparePage').then((m) => ({ default: m.ComparePage }))
 );
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
@@ -70,38 +76,44 @@ export default function App() {
   return (
     <BrowserRouter>
       <StoreProvider>
-        <CurrencyProvider>
-          <AuthProvider>
-            <CartProvider>
-            <ScrollToTop />
-            <RouteSeo />
-            <div className="flex min-h-screen flex-col bg-white text-[#111111]">
-              <Header />
-              <div className="flex-1">
-                <Suspense fallback={<PageLoader />}>
-                  <Routes>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/catalog" element={<CatalogPage />} />
-                    <Route path="/product/:slug" element={<ProductDetailPage />} />
-                    <Route path="/wishlist" element={<WishlistPage />} />
-                    <Route path="/checkout" element={<CheckoutPage />} />
-                    <Route path="/orders" element={<OrdersPage />} />
-                    <Route path="/account" element={<AccountPage />} />
-                    <Route path="/admin" element={<AdminDashboardPage />} />
-                    <Route path="/about" element={<AboutPage />} />
-                    <Route path="/contact" element={<ContactPage />} />
-                    <Route path="*" element={<NotFoundPage />} />
-                  </Routes>
-                </Suspense>
-              </div>
-              <Footer />
-              <CartDrawer />
-              <ToastContainer />
-              <OfflineIndicator />
-            </div>
-            </CartProvider>
-          </AuthProvider>
-        </CurrencyProvider>
+        <LanguageProvider>
+          <CurrencyProvider>
+            <AuthProvider>
+              <CompareProvider>
+                <CartProvider>
+                  <ScrollToTop />
+                  <RouteSeo />
+                  <div className="flex min-h-screen flex-col bg-white text-[#111111]">
+                    <Header />
+                    <div className="flex-1">
+                      <Suspense fallback={<PageLoader />}>
+                        <Routes>
+                          <Route path="/" element={<HomePage />} />
+                          <Route path="/catalog" element={<CatalogPage />} />
+                          <Route path="/product/:slug" element={<ProductDetailPage />} />
+                          <Route path="/compare" element={<ComparePage />} />
+                          <Route path="/wishlist" element={<WishlistPage />} />
+                          <Route path="/checkout" element={<CheckoutPage />} />
+                          <Route path="/orders" element={<OrdersPage />} />
+                          <Route path="/account" element={<AccountPage />} />
+                          <Route path="/admin" element={<AdminDashboardPage />} />
+                          <Route path="/about" element={<AboutPage />} />
+                          <Route path="/contact" element={<ContactPage />} />
+                          <Route path="*" element={<NotFoundPage />} />
+                        </Routes>
+                      </Suspense>
+                    </div>
+                    <Footer />
+                    <CompareBar />
+                    <CartDrawer />
+                    <ToastContainer />
+                    <OfflineIndicator />
+                  </div>
+                </CartProvider>
+              </CompareProvider>
+            </AuthProvider>
+          </CurrencyProvider>
+        </LanguageProvider>
       </StoreProvider>
     </BrowserRouter>
   );

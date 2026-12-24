@@ -12,6 +12,7 @@ import { HeroCarousel } from '../components/HeroCarousel';
 import { ProductCard } from '../components/ProductCard';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { SafeImage } from '../components/SafeImage';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import {
   ASSETS,
@@ -35,6 +36,7 @@ const LATEST_TABS: { id: 'all' | ProductCategory; label: string }[] = [
 
 export const HomePage: React.FC = () => {
   const { products } = useStore();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState<'all' | ProductCategory>('all');
   const [activeArticle, setActiveArticle] = useState<EditorialArticle | null>(null);
   const sportsScrollRef = useRef<HTMLDivElement>(null);
@@ -68,7 +70,7 @@ export const HomePage: React.FC = () => {
           to="/catalog?sale=true"
           className="mx-auto flex min-h-10 max-w-[1440px] items-center justify-center px-4 py-2 text-center text-[11px] sm:text-xs font-medium text-[#111111] hover:underline underline-offset-4 leading-snug"
         >
-          <span>Holiday offer: Save up to 20% extra on orders over $120 with code WINTER20.</span>
+          <span>{t('home.holidayStrip')}</span>
           <ArrowRight className="ml-2 h-3.5 w-3.5 shrink-0" />
         </Link>
       </div>
@@ -83,13 +85,13 @@ export const HomePage: React.FC = () => {
       <section className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10">
         <div className="flex items-end justify-between gap-4 mb-7">
           <h2 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-black">
-            Shop the Latest Drops
+            {t('home.latestDrops')}
           </h2>
           <Link
             to="/catalog"
             className="text-xs font-bold uppercase tracking-[0.1em] text-black underline underline-offset-4 hover:opacity-70 whitespace-nowrap"
           >
-            View All
+            {t('home.viewAll')}
           </Link>
         </div>
 
@@ -110,7 +112,7 @@ export const HomePage: React.FC = () => {
               All-weather lugged trail runners built for steep, wet terrain.
             </p>
             <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
-              Shop Now
+              {t('home.shopNow')}
             </span>
           </Link>
 
@@ -130,7 +132,7 @@ export const HomePage: React.FC = () => {
               Featherlight firm-ground football boots for explosive acceleration.
             </p>
             <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
-              Shop Now
+              {t('home.shopNow')}
             </span>
           </Link>
 
@@ -150,7 +152,7 @@ export const HomePage: React.FC = () => {
               Seam-taped wind and rain outerwear cut for urban training.
             </p>
             <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
-              Shop Now
+              {t('home.shopNow')}
             </span>
           </Link>
 
@@ -170,7 +172,7 @@ export const HomePage: React.FC = () => {
               Dumbbells, speed rope, bottle, wraps, and mat in one set.
             </p>
             <span className="mt-3 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 group-hover:opacity-70">
-              Shop Now
+              {t('home.shopNow')}
             </span>
           </Link>
         </div>
@@ -238,10 +240,10 @@ export const HomePage: React.FC = () => {
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between mb-8">
           <div>
             <h2 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-black">
-              Trending &amp; Latest Products
+              {t('home.trendingHeading')}
             </h2>
             <p className="mt-1 text-sm text-[#666666]">
-              Performance footwear and apparel filtered live by category.
+              {t('home.trendingSub')}
             </p>
           </div>
 
@@ -283,7 +285,7 @@ export const HomePage: React.FC = () => {
             to="/catalog"
             className="inline-flex h-12 items-center gap-3 border border-black bg-white px-8 text-xs font-bold tracking-[0.14em] uppercase text-black transition-colors hover:bg-black hover:text-white"
           >
-            <span>Explore Full Catalog ({products.length})</span>
+            <span>{t('home.exploreCatalog')} ({products.length})</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -296,7 +298,7 @@ export const HomePage: React.FC = () => {
       <section className="mx-auto max-w-[1440px] border-t border-[#EFEFEF] px-4 py-14 sm:px-6 lg:px-10">
         <div className="flex items-center justify-between gap-4 mb-7">
           <h2 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-black">
-            Shop by Sport
+            {t('home.shopBySport')}
           </h2>
           <div className="flex items-center gap-2">
             <button
@@ -353,7 +355,7 @@ export const HomePage: React.FC = () => {
       <section id="editorial" className="mx-auto max-w-[1440px] border-t border-[#EFEFEF] px-4 py-14 sm:px-6 lg:px-10">
         <div className="flex items-end justify-between gap-4 mb-7">
           <h2 className="font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-black">
-            Related Stories &amp; Guides
+            {t('home.storiesHeading')}
           </h2>
         </div>
 

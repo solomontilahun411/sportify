@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Check, Package, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { useLanguage } from '../context/LanguageContext';
 import type { Product } from '../types/store';
 import {
   BUNDLE_COUPON_CODE,
@@ -26,6 +27,7 @@ interface SlotSelection {
 export const BundleBuilderSection: React.FC<BundleBuilderSectionProps> = ({ products }) => {
   const { addBundleToCart } = useCart();
   const { formatPrice } = useCurrency();
+  const { t } = useLanguage();
 
   const [selections, setSelections] = useState<Partial<Record<BundleSlotId, SlotSelection>>>({});
 
@@ -111,7 +113,7 @@ export const BundleBuilderSection: React.FC<BundleBuilderSectionProps> = ({ prod
             Bundle &amp; Save {BUNDLE_DISCOUNT_PERCENT}%
           </p>
           <h2 className="mt-1 font-display text-3xl sm:text-4xl font-extrabold uppercase tracking-tight text-black">
-            Build Your Kit
+            {t('bundle.heading')}
           </h2>
           <p className="mt-1 text-sm text-[#555555] max-w-xl">
             Combine any 2 or 3 pieces across Footwear, Apparel, and Gear to unlock {BUNDLE_DISCOUNT_PERCENT}% off automatically with code{' '}
@@ -124,7 +126,7 @@ export const BundleBuilderSection: React.FC<BundleBuilderSectionProps> = ({ prod
             onClick={() => setSelections({})}
             className="self-start sm:self-auto text-xs font-bold uppercase tracking-[0.1em] text-[#555555] underline underline-offset-4 hover:text-black cursor-pointer"
           >
-            Clear Kit
+            {t('bundle.clearKit')}
           </button>
         )}
       </div>
@@ -230,7 +232,7 @@ export const BundleBuilderSection: React.FC<BundleBuilderSectionProps> = ({ prod
         <aside className="border border-[#E5E5E5] bg-[#F5F5F5] p-6 lg:sticky lg:top-28 space-y-5">
           <div className="flex items-center justify-between border-b border-[#DCDCDC] pb-3">
             <h3 className="flex items-center gap-2 font-display text-2xl font-bold uppercase text-black">
-              <Package className="h-5 w-5" /> Your Kit
+              <Package className="h-5 w-5" /> {t('bundle.yourKit')}
             </h3>
             <span className="text-xs font-bold uppercase tracking-wider text-[#555555] tabular-nums">
               {summary.itemCount} / 3 items
@@ -300,17 +302,19 @@ export const BundleBuilderSection: React.FC<BundleBuilderSectionProps> = ({ prod
 
           <div className="space-y-2 border-t border-[#DCDCDC] pt-4 text-sm tabular-nums">
             <div className="flex justify-between text-[#555555]">
-              <span>Kit Subtotal</span>
+              <span>{t('bundle.subtotal')}</span>
               <span>{formatPrice(summary.subtotal)}</span>
             </div>
             {summary.unlocked && (
               <div className="flex justify-between text-[#467867] font-semibold">
-                <span>Bundle Savings ({BUNDLE_DISCOUNT_PERCENT}%)</span>
+                <span>
+                  {t('bundle.savings')} ({BUNDLE_DISCOUNT_PERCENT}%)
+                </span>
                 <span>-{formatPrice(summary.discountAmount)}</span>
               </div>
             )}
             <div className="flex justify-between border-t border-[#DCDCDC] pt-2.5 text-lg font-bold text-black">
-              <span>Kit Total</span>
+              <span>{t('bundle.total')}</span>
               <span>{formatPrice(summary.total)}</span>
             </div>
           </div>
@@ -322,7 +326,7 @@ export const BundleBuilderSection: React.FC<BundleBuilderSectionProps> = ({ prod
             className="flex h-12 w-full items-center justify-between bg-black px-5 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-neutral-800 disabled:bg-[#BDBDBD] disabled:cursor-not-allowed cursor-pointer"
           >
             <span>
-              {summary.unlocked ? `Add Kit to Bag (-${BUNDLE_DISCOUNT_PERCENT}%)` : 'Select 2+ Items'}
+              {summary.unlocked ? t('bundle.addKit') : t('bundle.selectTwo')}
             </span>
             <ArrowRight className="h-4 w-4" />
           </button>

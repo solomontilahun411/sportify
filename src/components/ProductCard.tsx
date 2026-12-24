@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Eye, Heart } from 'lucide-react';
+import { Eye, GitCompareArrows, Heart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useCompare } from '../context/CompareContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { useLanguage } from '../context/LanguageContext';
 import type { Product } from '../types/store';
 import { saveRecentlyViewedId } from '../utils/adidasStorefront';
 import { getProductImageForColorIndex } from '../utils/bagAndSeoLogic';
@@ -18,9 +20,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart } = useCart();
   const { formatPrice } = useCurrency();
   const { isWishlisted, toggleWishlist } = useAuth();
+  const { isCompared, toggleCompare } = useCompare();
+  const { t } = useLanguage();
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const [activeColorIdx, setActiveColorIdx] = useState(0);
   const wishlisted = isWishlisted(product.id);
+  const compared = isCompared(product.id);
 
   const activeColor = product.colors[activeColorIdx] ?? product.colors[0];
   const displayImage = getProductImageForColorIndex(product.images, activeColorIdx);
@@ -47,6 +52,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
     e.stopPropagation();
     saveRecentlyViewedId(product.id, 6);
     setQuickViewOpen(true);
+  };
+
+  const handleCompare = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleCompare(product.id, product.name);
   };
 
   const quickSizes = product.sizes.slice(0, 5);
@@ -85,6 +96,23 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             >
               <Eye className="h-4 w-4" />
             </button>
+            <button
+              type="button"
+              onClick={handleCompare}
+              aria-pressed={compared}
+              aria-label={
+                compared
+                  ? `Remove ${product.name} from compare`
+                  : `Add ${product.name} to compare`
+              }
+              className={`flex h-9 w-9 items-center justify-center transition-colors cursor-pointer ${
+                compared
+                  ? 'bg-black text-white'
+                  : 'bg-white/95 text-[#111111] hover:bg-black hover:text-white'
+              }`}
+            >
+              <GitCompareArrows className="h-4 w-4" />
+            </button>
           </div>
 
           {/* Single quiet sale text indicator */}
@@ -105,7 +133,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               aria-label={`Quick add size for ${product.name}`}
             >
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#555555] mb-1.5">
-                Quick Add Size
+                {t('card.quickAddSize')}
               </p>
               <div className="flex flex-wrap gap-1">
                 {quickSizes.map((sz) => (
@@ -187,14 +215,14 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
               onClick={(e) => handleQuickAdd(e)}
               className="flex-1 border border-[#111111] bg-white py-2 text-xs font-semibold tracking-wide text-[#111111] transition-colors hover:bg-[#111111] hover:text-white disabled:opacity-45 cursor-pointer whitespace-nowrap"
             >
-              {product.stock === 0 ? 'Out of Stock' : 'Add to Bag'}
+              {product.stock === 0 ? t('card.outOfStock') : t('card.addToBag')}
             </button>
             <button
               type="button"
               onClick={handleQuickView}
               className="border border-[#D4D4D4] bg-white px-3 py-2 text-xs font-semibold text-[#111111] transition-colors hover:border-[#111111] cursor-pointer whitespace-nowrap"
             >
-              Quick View
+              {t('card.quickView')}
             </button>
           </div>
         </div>
