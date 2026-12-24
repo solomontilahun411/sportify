@@ -2,8 +2,28 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { isApiEnabled } from '../services/api';
 import { couponService } from '../services/couponService';
 import type { CartItem, Coupon, DeliveryMethod, Product } from '../types/store';
+import {
+  BUNDLE_COUPON_CODE,
+  BUNDLE_DISCOUNT_PERCENT,
+  BUNDLE_MIN_ITEMS,
+} from '../utils/bundleAndCountdown';
 import { calculateCouponDiscount, validateCoupon } from '../utils/storeLogic';
 import { useStore } from './StoreContext';
+
+export interface BundleCartEntry {
+  product: Product;
+  size?: string;
+  color?: string;
+}
+
+const KIT15_COUPON: Coupon = {
+  code: BUNDLE_COUPON_CODE,
+  type: 'percent',
+  value: BUNDLE_DISCOUNT_PERCENT,
+  minSubtotal: 0,
+  description: `${BUNDLE_DISCOUNT_PERCENT}% off Build Your Kit bundle`,
+  active: true,
+};
 
 interface CartContextValue {
   items: CartItem[];
@@ -14,6 +34,7 @@ interface CartContextValue {
     product: Product,
     options?: { size?: string; color?: string; quantity?: number; openDrawer?: boolean }
   ) => void;
+  addBundleToCart: (entries: BundleCartEntry[]) => void;
   removeItem: (key: string) => void;
   updateQuantity: (key: string, quantity: number) => void;
   clearCart: () => void;
@@ -104,6 +125,61 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     },
     [addToast]
+  );
+
+  const addBundleToCart = useCallback(
+    (entries: BundleCartEntry[]) => {
+      if (entries.length === 0) return;
+
+      setItems((prev) => {
+        const next = [...prev];
+        for (const entry of entries) {
+          const { product } = entry;
+          const size = entry.size ?? product.sizes[0] ?? 'One Size';
+          const color = entry.color ?? product.colors[0]?.name ?? 'Default';
+          const key = `${product.id}::${size}::${color}`;
+          const existingIndex = next.findIndex((i) => i.key === key);
+          if (existingIndex >= 0) {
+            next[existingIndex] = {
+              ...next[existingIndex],
+              quantity: Math.min(20, next[existingIndex].quantity + 1),
+            };
+          } else {
+            next.unshift({
+              key,
+              productId: product.id,
+              slug: product.slug,
+              name: product.name,
+              image: product.images[0] ?? '',
+              price: product.price,
+              originalPrice: product.originalPrice,
+              size,
+              color,
+              quantity: 1,
+              categoryLabel: product.categoryLabel,
+            });
+          }
+        }
+        return next;
+      });
+
+      if (entries.length >= BUNDLE_MIN_ITEMS) {
+        const keepCurrentStronger =
+          coupon && coupon.active !== false && coupon.type === 'percent' && coupon.value > BUNDLE_DISCOUNT_PERCENT;
+        if (!keepCurrentStronger) {
+          setCoupon(KIT15_COUPON);
+        }
+        addToast(
+          keepCurrentStronger
+            ? `Added ${entries.length}-piece kit (${coupon.code} ${coupon.value}% off kept)`
+            : `Added ${entries.length}-piece kit — ${BUNDLE_DISCOUNT_PERCENT}% off (${BUNDLE_COUPON_CODE}) applied!`
+        );
+      } else {
+        addToast(`Added ${entries[0].product.name} to bag`);
+      }
+      setIsOpen(true);
+    },
+    [addToast, coupon]
   );
 
   const removeItem = useCallback(
@@ -220,6 +296,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         openCart,
         closeCart,
         addToCart,
+        addBundleToCart,
         removeItem,
         updateQuantity,
         clearCart,

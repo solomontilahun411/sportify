@@ -6,6 +6,8 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { ArticleModal } from '../components/ArticleModal';
+import { BundleBuilderSection } from '../components/BundleBuilderSection';
+import { DropCountdownBanner } from '../components/DropCountdownBanner';
 import { HeroCarousel } from '../components/HeroCarousel';
 import { ProductCard } from '../components/ProductCard';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
@@ -74,24 +76,8 @@ export const HomePage: React.FC = () => {
       {/* HERO CAROUSEL — Multi-slide adidas-style editorial campaign */}
       <HeroCarousel />
 
-      {/* PROMOTIONAL BANNER — Full-width crisp black UP TO 50% OFF band */}
-      <section className="w-full bg-black text-white">
-        <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-center px-6 py-11 text-center">
-          <h2 className="font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-wide leading-none">
-            Up to 50% Off
-          </h2>
-          <p className="mt-2 text-sm text-neutral-200">
-            Save big during our End of Year Sale. No code needed.
-          </p>
-          <Link
-            to="/catalog?sale=true"
-            className="mt-6 inline-flex h-11 items-center gap-3 bg-white px-7 text-xs font-bold tracking-[0.14em] uppercase text-black transition-colors hover:bg-neutral-200"
-          >
-            <span>Shop Now</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      </section>
+      {/* FLASH SALE COUNTDOWN BANNER — Live ticking drop countdown */}
+      <DropCountdownBanner />
 
       {/* SHOP THE LATEST DROPS — 4-column editorial feature grid */}
       <section className="mx-auto max-w-[1440px] px-4 py-14 sm:px-6 lg:px-10">
@@ -302,6 +288,9 @@ export const HomePage: React.FC = () => {
           </Link>
         </div>
       </section>
+
+      {/* BUILD YOUR KIT — Interactive 2-3 item bundle builder (-15%) */}
+      <BundleBuilderSection products={products} />
 
       {/* SPORTS CATEGORIES — Clean horizontal strip echoing reference Fan Shop */}
       <section className="mx-auto max-w-[1440px] border-t border-[#EFEFEF] px-4 py-14 sm:px-6 lg:px-10">
