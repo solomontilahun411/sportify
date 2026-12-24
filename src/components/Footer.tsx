@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Check } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { BrandLogo } from './BrandLogo';
+import { CurrencySwitcher } from './CurrencySwitcher';
 import { PWAInstallButton } from './PWAInstallButton';
 
 const FOOTER_GROUPS = [
@@ -194,7 +195,10 @@ export const Footer: React.FC = () => {
                 Shipping &amp; Returns
               </Link>
             </div>
-            <p className="tabular-nums">&copy; {new Date().getFullYear()} SPORTIFY Athletics. All rights reserved.</p>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <CurrencySwitcher variant="footer" />
+              <p className="tabular-nums">&copy; {new Date().getFullYear()} SPORTIFY Athletics. All rights reserved.</p>
+            </div>
           </div>
         </div>
       </div>

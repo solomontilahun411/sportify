@@ -133,6 +133,8 @@ export interface Order {
   couponCode?: string;
   createdAt: string;
   trackingNumber: string;
+  giftWrap?: boolean;
+  giftNote?: string;
 }
 
 export interface Coupon {

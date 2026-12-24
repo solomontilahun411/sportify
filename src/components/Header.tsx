@@ -17,6 +17,7 @@ import { useCart } from '../context/CartContext';
 import { useStore } from '../context/StoreContext';
 import { MEGA_MENUS } from '../data/megaMenuData';
 import { BrandLogo } from './BrandLogo';
+import { CurrencySwitcher } from './CurrencySwitcher';
 import { PWAInstallButton } from './PWAInstallButton';
 import { SafeImage } from './SafeImage';
 import { searchProducts } from '../utils/storeAnalytics';
@@ -211,6 +212,7 @@ export const Header: React.FC = () => {
             Admin Console
           </Link>
           <PWAInstallButton variant="utility" />
+          <CurrencySwitcher variant="header" />
         </div>
       </div>
 

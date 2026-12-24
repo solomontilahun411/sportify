@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sportify-eosin-five.vercel.app/sitemap.xml
