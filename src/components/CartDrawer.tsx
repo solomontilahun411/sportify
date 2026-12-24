@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Check, Minus, Plus, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { useCart } from '../context/CartContext';
+import { useCurrency } from '../context/CurrencyContext';
 import { useStore } from '../context/StoreContext';
 import type { Product } from '../types/store';
 import { getBagUpsells, getShippingBarState } from '../utils/bagAndSeoLogic';
@@ -10,6 +11,7 @@ import { SafeImage } from './SafeImage';
 
 export const CartDrawer: React.FC = () => {
   const { products } = useStore();
+  const { formatPrice } = useCurrency();
   const {
     items,
     isOpen,
@@ -103,7 +105,7 @@ export const CartDrawer: React.FC = () => {
                 <span>
                   {shippingState.unlocked
                     ? 'You unlocked free standard shipping!'
-                    : `Add $${shippingState.remaining.toFixed(0)} more for free shipping.`}
+                    : `Add ${formatPrice(shippingState.remaining, { compact: true })} more for free shipping.`}
                 </span>
               </p>
               <span className="text-[11px] font-bold text-[#555555] tabular-nums shrink-0">
@@ -120,8 +122,8 @@ export const CartDrawer: React.FC = () => {
             </div>
             {shippingState.winter20Remaining > 0 && shippingState.unlocked && !coupon && (
               <p className="mt-1.5 text-[11px] text-[#555555] tabular-nums">
-                Add ${shippingState.winter20Remaining.toFixed(0)} more to qualify for{' '}
-                <strong className="text-black">WINTER20</strong> (20% off $120+).
+                Add {formatPrice(shippingState.winter20Remaining, { compact: true })} more to qualify for{' '}
+                <strong className="text-black">WINTER20</strong> (20% off {formatPrice(120, { compact: true })}+).
               </p>
             )}
           </div>
@@ -206,7 +208,7 @@ export const CartDrawer: React.FC = () => {
                       </div>
                       <div className="text-right tabular-nums">
                         <span className="text-sm font-semibold text-[#111111]">
-                          ${item.price * item.quantity}
+                          {formatPrice(item.price * item.quantity, { compact: true })}
                         </span>
                       </div>
                     </div>
@@ -248,7 +250,7 @@ export const CartDrawer: React.FC = () => {
                         {rec.name}
                       </Link>
                       <p className="text-[11px] text-[#666666] tabular-nums">
-                        ${rec.price} · {rec.categoryLabel}
+                        {formatPrice(rec.price, { compact: true })} · {rec.categoryLabel}
                       </p>
                     </div>
                     <button
@@ -312,21 +314,21 @@ export const CartDrawer: React.FC = () => {
             <div className="space-y-1.5 text-sm tabular-nums">
               <div className="flex justify-between text-[#555555]">
                 <span>Subtotal</span>
-                <span>${subtotal.toFixed(2)}</span>
+                <span>{formatPrice(subtotal)}</span>
               </div>
               {discount > 0 && (
                 <div className="flex justify-between text-[#467867] font-medium">
                   <span>Discount</span>
-                  <span>-${discount.toFixed(2)}</span>
+                  <span>-{formatPrice(discount)}</span>
                 </div>
               )}
               <div className="flex justify-between text-[#555555]">
                 <span>Shipping</span>
-                <span>{shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`}</span>
+                <span>{shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
               </div>
               <div className="flex justify-between border-t border-[#E5E5E5] pt-2.5 text-base font-bold text-black">
                 <span>Total</span>
-                <span>${total.toFixed(2)}</span>
+                <span>{formatPrice(total)}</span>
               </div>
               {pointsPreview > 0 && (
                 <p className="text-[11px] text-[#467867] font-medium tabular-nums">

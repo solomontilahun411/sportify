@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Eye, Heart } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useCurrency } from '../context/CurrencyContext';
 import type { Product } from '../types/store';
 import { saveRecentlyViewedId } from '../utils/adidasStorefront';
 import { getProductImageForColorIndex } from '../utils/bagAndSeoLogic';
@@ -15,6 +16,7 @@ interface ProductCardProps {
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart } = useCart();
+  const { formatPrice } = useCurrency();
   const { isWishlisted, toggleWishlist } = useAuth();
   const [quickViewOpen, setQuickViewOpen] = useState(false);
   const [activeColorIdx, setActiveColorIdx] = useState(0);
@@ -125,10 +127,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div className="flex flex-1 flex-col pt-3.5 pb-1">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-baseline gap-2 tabular-nums">
-              <span className="text-[15px] font-semibold text-[#111111]">${product.price}</span>
+              <span className="text-[15px] font-semibold text-[#111111]">
+                {formatPrice(product.price, { compact: true })}
+              </span>
               {product.originalPrice && product.originalPrice > product.price && (
                 <span className="text-xs text-[#767677] line-through">
-                  ${product.originalPrice}
+                  {formatPrice(product.originalPrice, { compact: true })}
                 </span>
               )}
             </div>

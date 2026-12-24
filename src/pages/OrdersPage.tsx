@@ -1,18 +1,30 @@
 import React, { useState } from 'react';
-import { Package, Search, Truck, CheckCircle2, FileText } from 'lucide-react';
+import {
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  FileText,
+  Gift,
+  Package,
+  Search,
+  Truck,
+} from 'lucide-react';
 import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
+import { useCurrency } from '../context/CurrencyContext';
 import { useStore } from '../context/StoreContext';
-import type { Order, OrderStatus } from '../types/store';
-
-const STATUS_STEPS: OrderStatus[] = ['Pending Payment', 'Processing', 'Shipped', 'Delivered'];
+import type { Order } from '../types/store';
+import { getOrderTrackingState } from '../utils/orderAndCurrency';
 
 export const OrdersPage: React.FC = () => {
-  const { orders } = useStore();
+  const { orders, addToast } = useStore();
   const { user } = useAuth();
+  const { formatPrice } = useCurrency();
   const [lookupId, setLookupId] = useState('');
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const matchingOrders = lookupId.trim()
     ? orders.filter(
@@ -29,6 +41,38 @@ export const OrdersPage: React.FC = () => {
             o.userId === user.id
         )
       : orders.slice(0, 2);
+
+  const handleCopyTracking = async (order: Order) => {
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(order.trackingNumber);
+      copied = true;
+    } catch {
+      try {
+        const helper = document.createElement('textarea');
+        helper.value = order.trackingNumber;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(helper);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
+      setCopiedId(order.id);
+      addToast(`Copied tracking ${order.trackingNumber}`, 'success');
+      window.setTimeout(() => {
+        setCopiedId((prev) => (prev === order.id ? null : prev));
+      }, 2000);
+    } else {
+      addToast(`Tracking reference: ${order.trackingNumber}`, 'info');
+    }
+  };
 
   return (
     <>
@@ -50,7 +94,7 @@ export const OrdersPage: React.FC = () => {
               type="search"
               value={lookupId}
               onChange={(e) => setLookupId(e.target.value)}
-              placeholder="Lookup order ID (e.g. SP-10042)"
+              placeholder="Lookup order ID or tracking number"
               className="w-full bg-transparent text-sm outline-none"
             />
           </div>
@@ -67,31 +111,59 @@ export const OrdersPage: React.FC = () => {
         ) : (
           <div className="mt-8 space-y-6">
             {matchingOrders.map((order) => {
-              const activeIdx = Math.max(0, STATUS_STEPS.indexOf(order.status));
+              const tracking = getOrderTrackingState({
+                status: order.status,
+                deliveryMethod: order.deliveryMethod,
+              });
+              const isCopied = copiedId === order.id;
+
               return (
-                <article key={order.id} className="border border-[#E5E5E5] bg-white p-6">
+                <article key={order.id} className="border border-[#E5E5E5] bg-white p-5 sm:p-6">
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#EFEFEF] pb-4">
                     <div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-3">
                         <h2 className="font-display text-2xl font-bold text-black tabular-nums">
                           {order.id}
                         </h2>
                         <span
-                          className={`text-xs font-semibold uppercase tracking-wider ${
-                            order.status === 'Cancelled' ? 'text-red-600' : 'text-[#467867]'
+                          className={`text-xs font-bold uppercase tracking-wider ${
+                            tracking.isCancelled ? 'text-red-600' : 'text-[#467867]'
                           }`}
                         >
                           {order.status}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-[#666666] tabular-nums">
-                        Placed {order.createdAt} · Tracking {order.trackingNumber} · {order.paymentStatus}
-                      </p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#666666] tabular-nums">
+                        <span>Placed {order.createdAt}</span>
+                        <span className="hidden sm:inline" aria-hidden="true">·</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <span>Tracking</span>
+                          <strong className="text-black font-semibold">{order.trackingNumber}</strong>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyTracking(order)}
+                            aria-label={`Copy tracking number ${order.trackingNumber}`}
+                            className="inline-flex items-center gap-1 border border-[#D4D4D4] bg-[#F5F5F5] px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-black hover:border-black transition-colors cursor-pointer"
+                          >
+                            {isCopied ? (
+                              <>
+                                <Check className="h-3 w-3 text-[#467867]" /> Copied
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3 w-3" /> Copy
+                              </>
+                            )}
+                          </button>
+                        </span>
+                        <span className="hidden sm:inline" aria-hidden="true">·</span>
+                        <span>{order.paymentStatus}</span>
+                      </div>
                     </div>
                     <div className="flex items-center gap-4">
                       <div className="text-right tabular-nums">
                         <p className="text-xs text-[#767677] uppercase">Total</p>
-                        <p className="text-lg font-bold text-black">${order.total.toFixed(2)}</p>
+                        <p className="text-lg font-bold text-black">{formatPrice(order.total)}</p>
                       </div>
                       <button
                         type="button"
@@ -104,26 +176,85 @@ export const OrdersPage: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Progress Timeline */}
-                  {order.status !== 'Cancelled' && (
-                    <div className="mt-5 grid grid-cols-4 gap-2">
-                      {STATUS_STEPS.map((step, i) => {
-                        const done = i <= activeIdx;
-                        return (
-                          <div key={step} className="space-y-1.5">
-                            <div className={`h-1 w-full ${done ? 'bg-black' : 'bg-[#E5E5E5]'}`} />
-                            <p
-                              className={`text-[11px] font-medium flex items-center gap-1 ${
-                                done ? 'text-black' : 'text-[#888888]'
-                              }`}
-                            >
-                              {i === 2 && done && <Truck className="h-3 w-3 shrink-0" />}
-                              {i === 3 && done && <CheckCircle2 className="h-3 w-3 shrink-0" />}
-                              <span className="truncate">{step}</span>
-                            </p>
-                          </div>
-                        );
-                      })}
+                  {/* Visual Order Tracking Timeline */}
+                  {!tracking.isCancelled && (
+                    <div className="mt-5 border border-[#EFEFEF] bg-[#FAFAFA] p-4 sm:p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-black">
+                          Shipment Progress
+                        </p>
+                        <p className="text-xs text-[#555555] tabular-nums">
+                          Est. Arrival:{' '}
+                          <strong className="text-black font-semibold">
+                            {tracking.estimatedArrival}
+                          </strong>{' '}
+                          <span className="text-[#767677]">({tracking.estimatedWindow})</span>
+                        </p>
+                      </div>
+
+                      <div className="relative h-1 w-full bg-[#E0E0E0] mb-4 hidden sm:block">
+                        <div
+                          className="h-full bg-[#467867] transition-all duration-300"
+                          style={{ width: `${tracking.progressPercent}%` }}
+                        />
+                      </div>
+
+                      <ol className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:gap-2">
+                        {tracking.steps.map((step, idx) => {
+                          const isCompleted = step.state === 'completed';
+                          const isCurrent = step.state === 'current';
+                          const active = isCompleted || isCurrent;
+                          const StepIcon =
+                            idx === 0
+                              ? Clock
+                              : idx === 1
+                                ? Package
+                                : idx === 2
+                                  ? Truck
+                                  : CheckCircle2;
+
+                          return (
+                            <li key={step.status} className="flex items-start gap-2.5 sm:block">
+                              <span
+                                className={`inline-flex h-7 w-7 shrink-0 items-center justify-center border text-xs ${
+                                  isCompleted
+                                    ? 'border-[#467867] bg-[#467867] text-white'
+                                    : isCurrent
+                                      ? 'border-black bg-black text-white'
+                                      : 'border-[#D4D4D4] bg-white text-[#999999]'
+                                }`}
+                              >
+                                <StepIcon className="h-3.5 w-3.5" />
+                              </span>
+                              <div className="sm:mt-2">
+                                <p
+                                  className={`text-xs font-bold uppercase tracking-wider ${
+                                    active ? 'text-black' : 'text-[#888888]'
+                                  }`}
+                                >
+                                  {step.label}
+                                </p>
+                                <p className="text-[11px] text-[#666666]">{step.detail}</p>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  )}
+
+                  {/* Gift Note Callout */}
+                  {(order.giftWrap || order.giftNote) && (
+                    <div className="mt-4 flex items-start gap-3 border border-[#D4D4D4] bg-[#F5F5F5] p-3.5 text-xs">
+                      <Gift className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
+                      <div>
+                        <p className="font-bold uppercase tracking-wider text-black">
+                          {order.giftWrap ? 'Complimentary Gift Wrap Included' : 'Gift Message'}
+                        </p>
+                        {order.giftNote && (
+                          <p className="mt-1 text-[#333333] italic">“{order.giftNote}”</p>
+                        )}
+                      </div>
                     </div>
                   )}
 
@@ -131,7 +262,11 @@ export const OrdersPage: React.FC = () => {
                     {order.items.map((item, idx) => (
                       <li key={idx} className="flex items-center gap-4 py-3">
                         <div className="h-14 w-16 shrink-0 bg-[#F5F5F5] overflow-hidden">
-                          <SafeImage src={item.image} alt={item.name} className="h-full w-full object-cover" />
+                          <SafeImage
+                            src={item.image}
+                            alt={item.name}
+                            className="h-full w-full object-cover"
+                          />
                         </div>
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-semibold text-black truncate">{item.name}</p>
@@ -140,7 +275,7 @@ export const OrdersPage: React.FC = () => {
                           </p>
                         </div>
                         <p className="text-sm font-semibold tabular-nums">
-                          ${(item.price * item.quantity).toFixed(2)}
+                          {formatPrice(item.price * item.quantity)}
                         </p>
                       </li>
                     ))}
@@ -155,13 +290,13 @@ export const OrdersPage: React.FC = () => {
                       </span>
                     </p>
                     <div className="flex flex-wrap items-center gap-4 tabular-nums">
-                      <span>Subtotal ${order.subtotal.toFixed(2)}</span>
+                      <span>Subtotal {formatPrice(order.subtotal)}</span>
                       {order.discount > 0 && (
                         <span className="text-[#467867] font-medium">
-                          Discount -${order.discount.toFixed(2)}
+                          Discount -{formatPrice(order.discount)}
                         </span>
                       )}
-                      <span>Shipping {order.shipping === 0 ? 'Free' : `$${order.shipping.toFixed(2)}`}</span>
+                      <span>Shipping {order.shipping === 0 ? 'Free' : formatPrice(order.shipping)}</span>
                     </div>
                   </div>
                 </article>

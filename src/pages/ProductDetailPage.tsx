@@ -21,6 +21,7 @@ import { SafeImage } from '../components/SafeImage';
 import { SizeGuideModal } from '../components/SizeGuideModal';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useCurrency } from '../context/CurrencyContext';
 import { useStore } from '../context/StoreContext';
 import {
   getCompleteTheLook,
@@ -33,6 +34,7 @@ export const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const { products, reviews, addReviewAsync, loadProductReviews } = useStore();
   const { addToCart } = useCart();
+  const { formatPrice } = useCurrency();
   const { isWishlisted, toggleWishlist, user } = useAuth();
 
   const product = products.find((p) => p.slug === slug);
@@ -307,11 +309,13 @@ export const ProductDetailPage: React.FC = () => {
           <p className="mt-1.5 text-sm text-[#555555]">{product.subtitle}</p>
 
           <div className="mt-5 flex items-baseline gap-3 tabular-nums">
-            <span className="text-2xl font-bold text-black">${product.price}</span>
+            <span className="text-2xl font-bold text-black">
+              {formatPrice(product.price, { compact: true })}
+            </span>
             {product.originalPrice && product.originalPrice > product.price && (
               <>
                 <span className="text-base text-[#767677] line-through">
-                  ${product.originalPrice}
+                  {formatPrice(product.originalPrice, { compact: true })}
                 </span>
                 <span className="text-xs font-bold uppercase tracking-wider text-[#467867]">
                   Save {product.discountPercent}%
@@ -422,7 +426,9 @@ export const ProductDetailPage: React.FC = () => {
               onClick={handleAddToBag}
               className="flex-1 h-12 bg-black px-6 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-neutral-800 disabled:bg-neutral-400 cursor-pointer"
             >
-              {product.stock === 0 ? 'Out of Stock' : `Add to Bag — $${product.price * quantity}`}
+              {product.stock === 0
+                ? 'Out of Stock'
+                : `Add to Bag — ${formatPrice(product.price * quantity, { compact: true })}`}
             </button>
 
             <button
@@ -612,7 +618,7 @@ export const ProductDetailPage: React.FC = () => {
                   {product.name}
                 </p>
                 <p className="text-[11px] text-[#666666] truncate tabular-nums">
-                  {activeColor} · {activeSize} · ${product.price}
+                  {activeColor} · {activeSize} · {formatPrice(product.price, { compact: true })}
                 </p>
               </div>
             </div>
@@ -622,7 +628,9 @@ export const ProductDetailPage: React.FC = () => {
               onClick={handleAddToBag}
               className="h-10 shrink-0 bg-black px-5 sm:px-7 text-xs font-bold uppercase tracking-[0.12em] text-white hover:bg-neutral-800 disabled:bg-neutral-400 transition-colors cursor-pointer whitespace-nowrap"
             >
-              {product.stock === 0 ? 'Sold Out' : `Add to Bag · $${product.price * quantity}`}
+              {product.stock === 0
+                ? 'Sold Out'
+                : `Add to Bag · ${formatPrice(product.price * quantity, { compact: true })}`}
             </button>
           </div>
         </div>

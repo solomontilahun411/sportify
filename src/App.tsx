@@ -8,6 +8,7 @@ import { RouteSeo } from './components/RouteSeo';
 import { ToastContainer } from './components/ToastContainer';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { CurrencyProvider } from './context/CurrencyContext';
 import { StoreProvider } from './context/StoreContext';
 import { HomePage } from './pages/HomePage';
 
@@ -69,8 +70,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <StoreProvider>
-        <AuthProvider>
-          <CartProvider>
+        <CurrencyProvider>
+          <AuthProvider>
+            <CartProvider>
             <ScrollToTop />
             <RouteSeo />
             <div className="flex min-h-screen flex-col bg-white text-[#111111]">
@@ -97,8 +99,9 @@ export default function App() {
               <ToastContainer />
               <OfflineIndicator />
             </div>
-          </CartProvider>
-        </AuthProvider>
+            </CartProvider>
+          </AuthProvider>
+        </CurrencyProvider>
       </StoreProvider>
     </BrowserRouter>
   );

@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   CreditCard,
   FileText,
+  Gift,
   MapPin,
   ShieldAlert,
   Tag,
@@ -15,6 +16,7 @@ import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
+import { useCurrency } from '../context/CurrencyContext';
 import { useStore } from '../context/StoreContext';
 import { isApiEnabled } from '../services/api';
 import { orderService } from '../services/orderService';
@@ -24,9 +26,11 @@ import {
   getDeliveryEstimate,
   getEligibleCoupons,
 } from '../utils/checkoutLogic';
+import { MAX_GIFT_NOTE_LENGTH, sanitizeGiftNote } from '../utils/orderAndCurrency';
 
 export const CheckoutPage: React.FC = () => {
   const { user, addAddress, awardClubPoints } = useAuth();
+  const { formatPrice } = useCurrency();
   const {
     items,
     subtotal,
@@ -62,6 +66,8 @@ export const CheckoutPage: React.FC = () => {
   const [newAddressLabel, setNewAddressLabel] = useState('Home');
 
   const [paymentMethod, setPaymentMethod] = useState<'cod' | 'stripe_sandbox'>('cod');
+  const [giftWrap, setGiftWrap] = useState(false);
+  const [giftNote, setGiftNote] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [promoFeedback, setPromoFeedback] = useState('');
   const [formError, setFormError] = useState('');
@@ -138,7 +144,7 @@ export const CheckoutPage: React.FC = () => {
             <div className="mt-6 grid grid-cols-1 gap-4 border-t border-b border-[#E5E5E5] py-5 text-sm sm:grid-cols-3 tabular-nums">
               <div>
                 <p className="text-xs text-[#767677] uppercase">Order Total</p>
-                <p className="mt-1 font-bold text-black">${confirmedOrder.total.toFixed(2)}</p>
+                <p className="mt-1 font-bold text-black">{formatPrice(confirmedOrder.total)}</p>
               </div>
               <div>
                 <p className="text-xs text-[#767677] uppercase">Estimated Arrival</p>
@@ -160,6 +166,20 @@ export const CheckoutPage: React.FC = () => {
               </span>
             </div>
 
+            {(confirmedOrder.giftWrap || confirmedOrder.giftNote) && (
+              <div className="mt-4 flex items-start gap-2.5 border border-[#D4D4D4] bg-[#F5F5F5] p-3 text-xs">
+                <Gift className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold uppercase tracking-wider text-black">
+                    {confirmedOrder.giftWrap ? 'Gift Wrap Included' : 'Gift Message'}
+                  </p>
+                  {confirmedOrder.giftNote && (
+                    <p className="mt-0.5 text-[#333333] italic">“{confirmedOrder.giftNote}”</p>
+                  )}
+                </div>
+              </div>
+            )}
+
             <ul className="mt-5 divide-y divide-[#EFEFEF]">
               {confirmedOrder.items.map((item, idx) => (
                 <li key={idx} className="flex items-center gap-4 py-3">
@@ -177,7 +197,7 @@ export const CheckoutPage: React.FC = () => {
                     </p>
                   </div>
                   <p className="text-sm font-semibold tabular-nums">
-                    ${(item.price * item.quantity).toFixed(2)}
+                    {formatPrice(item.price * item.quantity)}
                   </p>
                 </li>
               ))}
@@ -279,6 +299,8 @@ export const CheckoutPage: React.FC = () => {
         shipping: shippingCost,
         total,
         couponCode: coupon?.code,
+        giftWrap: giftWrap || undefined,
+        giftNote: sanitizeGiftNote(giftNote) || undefined,
       });
 
       if (user && selectedAddressId === 'new' && saveNewAddress) {
@@ -312,6 +334,7 @@ export const CheckoutPage: React.FC = () => {
 
       clearCart();
       setConfirmedOrder(order);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       addToast(
         paymentMethod === 'cod'
           ? `Order ${order.id} placed with Cash on Delivery`
@@ -551,19 +574,21 @@ export const CheckoutPage: React.FC = () => {
                   label: 'Standard Delivery',
                   est: deliveryEstimates.standard,
                   price:
-                    subtotal - discount >= 100 || coupon?.type === 'shipping' ? 'Free' : '$12.00',
+                    subtotal - discount >= 100 || coupon?.type === 'shipping'
+                      ? 'Free'
+                      : formatPrice(12),
                 },
                 {
                   id: 'express',
                   label: 'Express Courier',
                   est: deliveryEstimates.express,
-                  price: '$15.00',
+                  price: formatPrice(15),
                 },
                 {
                   id: 'next-day',
                   label: 'Next-Day Priority',
                   est: deliveryEstimates['next-day'],
-                  price: '$25.00',
+                  price: formatPrice(25),
                 },
               ] as {
                 id: DeliveryMethod;
@@ -624,7 +649,7 @@ export const CheckoutPage: React.FC = () => {
                 </p>
                 <p className="mt-0.5 text-xs text-[#666666]">
                   Pay directly in cash or mobile transfer upon receiving your package. Free delivery
-                  on orders over $100.
+                  on orders over {formatPrice(100, { compact: true })}.
                 </p>
               </div>
             </label>
@@ -666,6 +691,49 @@ export const CheckoutPage: React.FC = () => {
             )}
           </section>
 
+          {/* Gift Wrap & Gift Note */}
+          <section className="border-t border-[#E5E5E5] pt-7 space-y-3">
+            <h2 className="flex items-center gap-2 font-display text-2xl font-bold uppercase text-black">
+              <Gift className="h-5 w-5 text-[#467867]" />
+              Gift Options
+            </h2>
+            <label className="flex items-start gap-3 border border-[#D4D4D4] bg-white p-4 cursor-pointer hover:border-black transition-colors">
+              <input
+                type="checkbox"
+                checked={giftWrap}
+                onChange={(e) => setGiftWrap(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-black"
+              />
+              <div>
+                <p className="text-sm font-semibold text-black">
+                  Include complimentary minimalist gift wrap
+                </p>
+                <p className="mt-0.5 text-xs text-[#666666]">
+                  Packed in matte SPORTIFY tissue with no price shown on the packing slip.
+                </p>
+              </div>
+            </label>
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label htmlFor="gift-note" className="text-xs font-semibold uppercase tracking-wider">
+                  Gift Message (Optional)
+                </label>
+                <span className="text-[11px] text-[#767677] tabular-nums">
+                  {giftNote.length}/{MAX_GIFT_NOTE_LENGTH}
+                </span>
+              </div>
+              <textarea
+                id="gift-note"
+                rows={3}
+                maxLength={MAX_GIFT_NOTE_LENGTH}
+                value={giftNote}
+                onChange={(e) => setGiftNote(e.target.value)}
+                placeholder="Write a personal note to include with this order..."
+                className="w-full border border-[#D4D4D4] p-3 text-sm outline-none focus:border-black resize-none"
+              />
+            </div>
+          </section>
+
           {formError && <p className="text-sm text-red-600">{formError}</p>}
         </div>
 
@@ -692,7 +760,7 @@ export const CheckoutPage: React.FC = () => {
                   </p>
                 </div>
                 <p className="text-sm font-semibold text-black tabular-nums">
-                  ${(item.price * item.quantity).toFixed(2)}
+                  {formatPrice(item.price * item.quantity)}
                 </p>
               </li>
             ))}
@@ -762,7 +830,7 @@ export const CheckoutPage: React.FC = () => {
                         </button>
                       ) : (
                         <span className="shrink-0 text-[#888888] tabular-nums">
-                          +${amountNeeded.toFixed(0)}
+                          +{formatPrice(amountNeeded, { compact: true })}
                         </span>
                       )}
                     </div>
@@ -775,21 +843,21 @@ export const CheckoutPage: React.FC = () => {
           <div className="space-y-2 border-t border-[#E0E0E0] pt-4 text-sm tabular-nums">
             <div className="flex justify-between text-[#555555]">
               <span>Subtotal</span>
-              <span>${subtotal.toFixed(2)}</span>
+              <span>{formatPrice(subtotal)}</span>
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-[#467867] font-medium">
                 <span>Discount</span>
-                <span>-${discount.toFixed(2)}</span>
+                <span>-{formatPrice(discount)}</span>
               </div>
             )}
             <div className="flex justify-between text-[#555555]">
               <span>Shipping</span>
-              <span>{shippingCost === 0 ? 'Free' : `$${shippingCost.toFixed(2)}`}</span>
+              <span>{shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
             </div>
             <div className="flex justify-between border-t border-[#D4D4D4] pt-3 text-lg font-bold text-black">
               <span>Total</span>
-              <span>${total.toFixed(2)}</span>
+              <span>{formatPrice(total)}</span>
             </div>
           </div>
 
