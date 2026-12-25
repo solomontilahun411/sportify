@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import type { Order } from '../types/store';
 import { computeClubTier } from '../utils/checkoutLogic';
@@ -33,6 +34,7 @@ export const AccountPage: React.FC = () => {
     wishlist,
   } = useAuth();
   const { orders, addToast } = useStore();
+  const { t } = useLanguage();
 
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
@@ -102,35 +104,39 @@ export const AccountPage: React.FC = () => {
       <main className="mx-auto max-w-lg px-4 py-14 sm:px-6">
         <div className="border border-[#E5E5E5] bg-white p-7 sm:p-9">
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#467867]">
-            Sportify Club
+            {t('account.club')}
           </p>
           <h1 className="mt-1 font-display text-4xl font-extrabold uppercase text-black">
-            {mode === 'login' ? 'Sign In' : mode === 'register' ? 'Create Account' : 'Reset Password'}
+            {mode === 'login'
+              ? t('account.signIn')
+              : mode === 'register'
+                ? t('account.createAccount')
+                : t('account.resetPassword')}
           </h1>
 
           {/* Mode Tabs */}
           <div className="mt-5 flex border-b border-[#E5E5E5]">
             {(
               [
-                { id: 'login', label: 'Sign In' },
-                { id: 'register', label: 'Register' },
-                { id: 'forgot', label: 'Forgot' },
+                { id: 'login', label: t('account.signIn') },
+                { id: 'register', label: t('account.register') },
+                { id: 'forgot', label: t('account.forgot') },
               ] as { id: AuthMode; label: string }[]
-            ).map((t) => (
+            ).map((tabItem) => (
               <button
-                key={t.id}
+                key={tabItem.id}
                 type="button"
                 onClick={() => {
-                  setMode(t.id);
+                  setMode(tabItem.id);
                   setAuthMsg(null);
                 }}
                 className={`px-4 py-2.5 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer ${
-                  mode === t.id
+                  mode === tabItem.id
                     ? 'border-black text-black'
                     : 'border-transparent text-[#767677] hover:text-black'
                 }`}
               >
-                {t.label}
+                {tabItem.label}
               </button>
             ))}
           </div>
@@ -140,7 +146,7 @@ export const AccountPage: React.FC = () => {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                    First Name
+                    {t('account.firstName')}
                   </label>
                   <input
                     required
@@ -152,7 +158,7 @@ export const AccountPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                    Last Name
+                    {t('account.lastName')}
                   </label>
                   <input
                     required
@@ -167,7 +173,7 @@ export const AccountPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                Email Address
+                {t('account.email')}
               </label>
               <input
                 required
@@ -182,7 +188,7 @@ export const AccountPage: React.FC = () => {
             {mode !== 'forgot' && (
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Password
+                  {t('account.password')}
                 </label>
                 <input
                   required
@@ -207,10 +213,10 @@ export const AccountPage: React.FC = () => {
             >
               <span>
                 {mode === 'login'
-                  ? 'Sign In'
+                  ? t('account.signIn')
                   : mode === 'register'
-                    ? 'Join Sportify Club'
-                    : 'Send Reset Link'}
+                    ? t('account.joinClub')
+                    : t('account.sendReset')}
               </span>
               <ArrowRight className="h-4 w-4" />
             </button>
@@ -219,7 +225,7 @@ export const AccountPage: React.FC = () => {
           {/* Local Demo Access */}
           <div className="mt-7 border-t border-[#E5E5E5] pt-5 space-y-2.5">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-[#666666]">
-              Quick Preview Accounts (Local Session)
+              {t('account.quickPreview')}
             </p>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <button
@@ -227,14 +233,14 @@ export const AccountPage: React.FC = () => {
                 onClick={() => quickLogin('alex.mercer@example.com', 'password123')}
                 className="border border-[#D4D4D4] py-2 text-xs font-semibold text-black hover:border-black transition-colors cursor-pointer"
               >
-                Customer Account
+                {t('account.customerDemo')}
               </button>
               <button
                 type="button"
                 onClick={() => quickLogin('admin@sportify.store', 'admin123')}
                 className="border border-black bg-[#F5F5F5] py-2 text-xs font-semibold text-black hover:bg-black hover:text-white transition-colors cursor-pointer"
               >
-                Admin Account
+                {t('account.adminDemo')}
               </button>
             </div>
           </div>
@@ -308,7 +314,7 @@ export const AccountPage: React.FC = () => {
                 to="/admin"
                 className="inline-flex h-10 items-center gap-2 bg-[#467867] px-4 text-xs font-bold uppercase tracking-wider text-white hover:opacity-90"
               >
-                <ShieldCheck className="h-4 w-4" /> Open Admin Console
+                <ShieldCheck className="h-4 w-4" /> {t('account.openAdmin')}
               </Link>
             )}
             <button
@@ -316,7 +322,7 @@ export const AccountPage: React.FC = () => {
               onClick={logout}
               className="inline-flex h-10 items-center gap-2 border border-black px-4 text-xs font-bold uppercase tracking-wider text-black hover:bg-black hover:text-white transition-colors cursor-pointer"
             >
-              <LogOut className="h-4 w-4" /> Sign Out
+              <LogOut className="h-4 w-4" /> {t('account.signOut')}
             </button>
           </div>
         </div>
@@ -328,7 +334,7 @@ export const AccountPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Award className="h-5 w-5 text-[#7FB8A3]" />
                 <span className="text-xs font-bold uppercase tracking-[0.14em] text-[#A8D5C5]">
-                  Sportify Club Tier
+                  {t('account.clubTier')}
                 </span>
               </div>
               <span className="font-display text-2xl font-extrabold uppercase tracking-wide">
@@ -366,7 +372,7 @@ export const AccountPage: React.FC = () => {
           <div className="grid grid-cols-2 gap-4">
             <div className="bg-[#F5F5F5] p-5 flex flex-col justify-between">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#666666]">
-                Total Orders
+                {t('account.totalOrders')}
               </p>
               <p className="mt-2 font-display text-4xl font-extrabold text-black tabular-nums">
                 {userOrders.length}
@@ -375,7 +381,7 @@ export const AccountPage: React.FC = () => {
                 to="/orders"
                 className="mt-2 text-xs font-semibold text-black underline underline-offset-4"
               >
-                Track orders
+                {t('account.trackOrders')}
               </Link>
             </div>
             <Link
@@ -383,13 +389,13 @@ export const AccountPage: React.FC = () => {
               className="bg-[#F5F5F5] p-5 flex flex-col justify-between hover:bg-black hover:text-white transition-colors"
             >
               <p className="text-xs font-semibold uppercase tracking-wider opacity-70">
-                Saved Wishlist
+                {t('account.savedWishlist')}
               </p>
               <p className="mt-2 font-display text-4xl font-extrabold tabular-nums">
                 {wishlist.length}
               </p>
               <span className="mt-2 text-xs font-semibold underline underline-offset-4">
-                View saved
+                {t('account.viewSaved')}
               </span>
             </Link>
           </div>
@@ -399,13 +405,13 @@ export const AccountPage: React.FC = () => {
           {/* Profile editor */}
           <section className="border border-[#E5E5E5] bg-white p-6">
             <h2 className="flex items-center gap-2 font-display text-2xl font-bold uppercase text-black">
-              <UserIcon className="h-5 w-5" /> Profile Details
+              <UserIcon className="h-5 w-5" /> {t('account.profileDetails')}
             </h2>
             <form onSubmit={handleSaveProfile} className="mt-5 space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                    First Name
+                    {t('account.firstName')}
                   </label>
                   <input
                     type="text"
@@ -417,7 +423,7 @@ export const AccountPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                    Last Name
+                    {t('account.lastName')}
                   </label>
                   <input
                     type="text"
@@ -430,7 +436,7 @@ export const AccountPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Email
+                  {t('account.email')}
                 </label>
                 <input
                   type="email"
@@ -441,7 +447,7 @@ export const AccountPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Phone
+                  {t('account.phone')}
                 </label>
                 <input
                   type="tel"
@@ -455,7 +461,7 @@ export const AccountPage: React.FC = () => {
                 type="submit"
                 className="h-10 bg-black px-6 text-xs font-bold uppercase tracking-wider text-white hover:bg-neutral-800 cursor-pointer"
               >
-                Save Changes
+                {t('account.saveChanges')}
               </button>
             </form>
           </section>
@@ -463,7 +469,7 @@ export const AccountPage: React.FC = () => {
           {/* Saved Addresses */}
           <section className="border border-[#E5E5E5] bg-white p-6">
             <h2 className="flex items-center gap-2 font-display text-2xl font-bold uppercase text-black">
-              <MapPin className="h-5 w-5" /> Saved Addresses
+              <MapPin className="h-5 w-5" /> {t('account.savedAddresses')}
             </h2>
             <ul className="mt-4 space-y-3">
               {user.addresses.length === 0 ? (
@@ -587,13 +593,13 @@ export const AccountPage: React.FC = () => {
         <section className="mt-10 border border-[#E5E5E5] bg-white">
           <div className="flex items-center justify-between border-b border-[#EFEFEF] px-6 py-4">
             <h2 className="font-display text-2xl font-bold uppercase text-black">
-              Recent Orders
+              {t('account.recentOrders')}
             </h2>
             <Link
               to="/orders"
               className="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-black hover:underline"
             >
-              View All <ArrowRight className="h-3.5 w-3.5" />
+              {t('account.viewAll')} <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
           {recentOrders.length === 0 ? (

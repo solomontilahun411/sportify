@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Heart } from 'lucide-react';
 import { ProductCard } from '../components/ProductCard';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 
 export const WishlistPage: React.FC = () => {
   const { products } = useStore();
   const { wishlist } = useAuth();
+  const { t } = useLanguage();
 
   const savedProducts = products.filter((p) => wishlist.includes(p.id));
 
@@ -15,10 +17,10 @@ export const WishlistPage: React.FC = () => {
     <main className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-10">
       <div className="border-b border-[#E5E5E5] pb-6">
         <p className="text-xs font-medium text-[#666666] tabular-nums">
-          Saved Items · {savedProducts.length}
+          {t('wishlist.kicker')} · {savedProducts.length}
         </p>
         <h1 className="mt-1 font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-black">
-          My Wishlist
+          {t('wishlist.title')}
         </h1>
       </div>
 
@@ -26,16 +28,16 @@ export const WishlistPage: React.FC = () => {
         <div className="flex flex-col items-center justify-center py-24 text-center">
           <Heart className="h-10 w-10 text-[#BDBDBD] mb-4" />
           <p className="font-display text-3xl font-bold uppercase text-black">
-            No saved gear yet
+            {t('wishlist.emptyTitle')}
           </p>
           <p className="mt-2 text-sm text-[#666666] max-w-sm">
-            Tap the heart icon on any sneaker or apparel piece to save it here for later.
+            {t('wishlist.emptySub')}
           </p>
           <Link
             to="/catalog"
             className="mt-6 inline-flex items-center gap-2 bg-black px-6 py-3 text-xs font-bold uppercase tracking-[0.12em] text-white hover:bg-neutral-800 transition-colors"
           >
-            Explore Catalog <ArrowRight className="h-4 w-4" />
+            {t('wishlist.explore')} <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       ) : (

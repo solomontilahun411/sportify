@@ -106,8 +106,8 @@ export const CartDrawer: React.FC = () => {
                 )}
                 <span>
                   {shippingState.unlocked
-                    ? 'You unlocked free standard shipping!'
-                    : `Add ${formatPrice(shippingState.remaining, { compact: true })} more for free shipping.`}
+                    ? t('cart.freeUnlocked')
+                    : `${t('cart.addMorePrefix')} ${formatPrice(shippingState.remaining, { compact: true })} ${t('cart.addMoreSuffix')}`}
                 </span>
               </p>
               <span className="text-[11px] font-bold text-[#555555] tabular-nums shrink-0">
@@ -261,7 +261,7 @@ export const CartDrawer: React.FC = () => {
                       aria-label={`Add ${rec.name} to bag`}
                       className="h-8 shrink-0 border border-black bg-white px-2.5 text-[11px] font-bold uppercase tracking-wider text-black hover:bg-black hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      + Add
+                      {t('cart.quickAdd')}
                     </button>
                   </div>
                 ))}
@@ -295,7 +295,7 @@ export const CartDrawer: React.FC = () => {
                     type="text"
                     value={promoInput}
                     onChange={(e) => setPromoInput(e.target.value)}
-                    placeholder="Promo code (e.g. SPORTIFY10)"
+                    placeholder={t('cart.promoPlaceholder')}
                     className="h-10 flex-1 border border-[#D4D4D4] px-3 text-xs uppercase outline-none focus:border-black"
                   />
                   <button

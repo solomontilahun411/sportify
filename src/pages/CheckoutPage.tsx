@@ -17,6 +17,7 @@ import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { isApiEnabled } from '../services/api';
 import { orderService } from '../services/orderService';
@@ -37,6 +38,7 @@ import {
 export const CheckoutPage: React.FC = () => {
   const { user, addAddress, awardClubPoints } = useAuth();
   const { formatPrice } = useCurrency();
+  const { t } = useLanguage();
   const {
     items,
     subtotal,
@@ -262,16 +264,14 @@ export const CheckoutPage: React.FC = () => {
     return (
       <main className="mx-auto max-w-2xl px-6 py-24 text-center">
         <h1 className="font-display text-4xl font-extrabold uppercase text-black">
-          Your bag is empty
+          {t('checkout.emptyTitle')}
         </h1>
-        <p className="mt-2 text-sm text-[#666666]">
-          Add footwear or sportswear to your bag before checking out.
-        </p>
+        <p className="mt-2 text-sm text-[#666666]">{t('checkout.emptySub')}</p>
         <Link
           to="/catalog"
           className="mt-6 inline-flex h-11 items-center gap-2 bg-black px-6 text-xs font-bold uppercase tracking-[0.12em] text-white"
         >
-          Shop Catalog <ArrowRight className="h-4 w-4" />
+          {t('checkout.shopCatalog')} <ArrowRight className="h-4 w-4" />
         </Link>
       </main>
     );
@@ -415,9 +415,9 @@ export const CheckoutPage: React.FC = () => {
   return (
     <main className="mx-auto max-w-[1440px] px-4 py-10 sm:px-6 lg:px-10">
       <div className="border-b border-[#E5E5E5] pb-5">
-        <p className="text-xs font-medium text-[#666666]">Secure Order Flow</p>
+        <p className="text-xs font-medium text-[#666666]">{t('checkout.kicker')}</p>
         <h1 className="mt-1 font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-black">
-          Checkout
+          {t('checkout.title')}
         </h1>
       </div>
 
@@ -430,12 +430,12 @@ export const CheckoutPage: React.FC = () => {
           {/* Contact Information */}
           <section className="space-y-4">
             <h2 className="font-display text-2xl font-bold uppercase text-black">
-              1. Customer Information
+              {t('checkout.stepCustomer')}
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Full Name *
+                  {t('checkout.fullName')}
                 </label>
                 <input
                   required
@@ -447,7 +447,7 @@ export const CheckoutPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Email Address *
+                  {t('checkout.email')}
                 </label>
                 <input
                   required
@@ -459,7 +459,7 @@ export const CheckoutPage: React.FC = () => {
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Phone Number
+                  {t('checkout.phone')}
                 </label>
                 <input
                   type="tel"
@@ -476,14 +476,14 @@ export const CheckoutPage: React.FC = () => {
           <section className="border-t border-[#E5E5E5] pt-7 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-2xl font-bold uppercase text-black">
-                2. Shipping Address
+                {t('checkout.stepShipping')}
               </h2>
               {user && (
                 <Link
                   to="/account"
                   className="text-xs font-semibold text-[#666666] underline underline-offset-4 hover:text-black"
                 >
-                  Manage addresses
+                  {t('checkout.manageAddresses')}
                 </Link>
               )}
             </div>
@@ -538,7 +538,7 @@ export const CheckoutPage: React.FC = () => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Street Address *
+                  {t('checkout.street')}
                 </label>
                 <input
                   required
@@ -550,7 +550,7 @@ export const CheckoutPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  City *
+                  {t('checkout.city')}
                 </label>
                 <input
                   required
@@ -562,7 +562,7 @@ export const CheckoutPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  State / Region
+                  {t('checkout.state')}
                 </label>
                 <input
                   type="text"
@@ -573,7 +573,7 @@ export const CheckoutPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Postal Code *
+                  {t('checkout.postal')}
                 </label>
                 <input
                   required
@@ -585,7 +585,7 @@ export const CheckoutPage: React.FC = () => {
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Country
+                  {t('checkout.country')}
                 </label>
                 <input
                   type="text"
@@ -623,7 +623,7 @@ export const CheckoutPage: React.FC = () => {
           {/* Delivery Method */}
           <section className="border-t border-[#E5E5E5] pt-7 space-y-3">
             <h2 className="font-display text-2xl font-bold uppercase text-black">
-              3. Delivery Method
+              {t('checkout.stepDelivery')}
             </h2>
             {(
               [
@@ -686,7 +686,7 @@ export const CheckoutPage: React.FC = () => {
           {/* Payment Method */}
           <section className="border-t border-[#E5E5E5] pt-7 space-y-3">
             <h2 className="font-display text-2xl font-bold uppercase text-black">
-              4. Payment Method
+              {t('checkout.stepPayment')}
             </h2>
 
             <label
@@ -703,7 +703,7 @@ export const CheckoutPage: React.FC = () => {
               />
               <div>
                 <p className="flex items-center gap-2 text-sm font-semibold text-black">
-                  <Truck className="h-4 w-4" /> Cash on Delivery
+                  <Truck className="h-4 w-4" /> {t('checkout.codLabel')}
                 </p>
                 <p className="mt-0.5 text-xs text-[#666666]">
                   Pay directly in cash or mobile transfer upon receiving your package. Free delivery
@@ -728,7 +728,7 @@ export const CheckoutPage: React.FC = () => {
               />
               <div>
                 <p className="flex items-center gap-2 text-sm font-semibold text-black">
-                  <CreditCard className="h-4 w-4" /> Card Payment (Pending Provider Setup)
+                  <CreditCard className="h-4 w-4" /> {t('checkout.cardLabel')}
                 </p>
                 <p className="mt-0.5 text-xs text-[#666666]">
                   Saves your order as <strong>Pending Payment</strong> awaiting verified Stripe
@@ -753,7 +753,7 @@ export const CheckoutPage: React.FC = () => {
           <section className="border-t border-[#E5E5E5] pt-7 space-y-3">
             <h2 className="flex items-center gap-2 font-display text-2xl font-bold uppercase text-black">
               <Gift className="h-5 w-5 text-[#467867]" />
-              Gift Options
+              {t('checkout.giftOptions')}
             </h2>
             <label className="flex items-start gap-3 border border-[#D4D4D4] bg-white p-4 cursor-pointer hover:border-black transition-colors">
               <input
@@ -764,17 +764,17 @@ export const CheckoutPage: React.FC = () => {
               />
               <div>
                 <p className="text-sm font-semibold text-black">
-                  Include complimentary minimalist gift wrap
+                  {t('checkout.giftWrapLabel')}
                 </p>
                 <p className="mt-0.5 text-xs text-[#666666]">
-                  Packed in matte SPORTIFY tissue with no price shown on the packing slip.
+                  {t('checkout.giftWrapSub')}
                 </p>
               </div>
             </label>
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label htmlFor="gift-note" className="text-xs font-semibold uppercase tracking-wider">
-                  Gift Message (Optional)
+                  {t('checkout.giftNoteLabel')}
                 </label>
                 <span className="text-[11px] text-[#767677] tabular-nums">
                   {giftNote.length}/{MAX_GIFT_NOTE_LENGTH}
@@ -798,7 +798,7 @@ export const CheckoutPage: React.FC = () => {
         {/* Right: Order Summary */}
         <aside className="bg-[#F5F5F5] p-6 sm:p-8 lg:sticky lg:top-28 space-y-5">
           <h2 className="font-display text-2xl font-bold uppercase text-black">
-            Order Summary ({items.reduce((s, i) => s + i.quantity, 0)})
+            {t('checkout.summaryHeading')} ({items.reduce((s, i) => s + i.quantity, 0)})
           </h2>
 
           <ul className="divide-y divide-[#E0E0E0]">
@@ -830,14 +830,14 @@ export const CheckoutPage: React.FC = () => {
               <div className="flex items-center justify-between text-xs bg-white px-3 py-2 border border-black">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-black">
                   <Tag className="h-3.5 w-3.5 text-[#467867]" />
-                  {coupon.code} applied
+                  {coupon.code}
                 </span>
                 <button
                   type="button"
                   onClick={removeCoupon}
                   className="underline text-[#666666] hover:text-black cursor-pointer"
                 >
-                  Remove
+                  {t('checkout.remove')}
                 </button>
               </div>
             ) : (
@@ -846,7 +846,7 @@ export const CheckoutPage: React.FC = () => {
                   type="text"
                   value={promoCode}
                   onChange={(e) => setPromoCode(e.target.value)}
-                  placeholder="Promo code (SPORTIFY10)"
+                  placeholder={t('checkout.promoPlaceholder')}
                   className="h-10 flex-1 border border-[#D4D4D4] bg-white px-3 text-xs uppercase outline-none focus:border-black"
                 />
                 <button
@@ -854,7 +854,7 @@ export const CheckoutPage: React.FC = () => {
                   onClick={() => handleCoupon()}
                   className="h-10 border border-black bg-white px-4 text-xs font-bold uppercase tracking-wider hover:bg-black hover:text-white transition-colors cursor-pointer"
                 >
-                  Apply
+                  {t('checkout.apply')}
                 </button>
               </div>
             )}
@@ -866,7 +866,7 @@ export const CheckoutPage: React.FC = () => {
             {!coupon && eligibleCoupons.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[#666666]">
-                  Available Offers
+                  {t('checkout.availableOffers')}
                 </p>
                 <div className="space-y-1.5">
                   {eligibleCoupons.map(({ coupon: c, eligible, amountNeeded }) => (
@@ -884,7 +884,7 @@ export const CheckoutPage: React.FC = () => {
                           onClick={() => handleCoupon(c.code)}
                           className="shrink-0 font-bold uppercase tracking-wider text-[#467867] underline underline-offset-2 hover:text-black cursor-pointer"
                         >
-                          Apply
+                          {t('checkout.apply')}
                         </button>
                       ) : (
                         <span className="shrink-0 text-[#888888] tabular-nums">
@@ -912,7 +912,7 @@ export const CheckoutPage: React.FC = () => {
                   onClick={() => setAppliedGiftCardCode(null)}
                   className="underline text-[#666666] hover:text-black cursor-pointer"
                 >
-                  Remove
+                  {t('checkout.remove')}
                 </button>
               </div>
             ) : (
@@ -924,7 +924,7 @@ export const CheckoutPage: React.FC = () => {
                     setGiftCardInput(e.target.value);
                     if (giftCardFeedback) setGiftCardFeedback('');
                   }}
-                  placeholder="Gift card (SPT-GIFT-2026-SAVE)"
+                  placeholder={t('checkout.giftCardPlaceholder')}
                   aria-label="Gift card code"
                   className="h-10 flex-1 border border-[#D4D4D4] bg-white px-3 text-xs font-mono uppercase outline-none focus:border-black"
                 />
@@ -933,7 +933,7 @@ export const CheckoutPage: React.FC = () => {
                   onClick={handleApplyGiftCard}
                   className="h-10 border border-black bg-white px-4 text-xs font-bold uppercase tracking-wider hover:bg-black hover:text-white transition-colors cursor-pointer"
                 >
-                  Redeem
+                  {t('checkout.redeem')}
                 </button>
               </div>
             )}
@@ -944,27 +944,27 @@ export const CheckoutPage: React.FC = () => {
 
           <div className="space-y-2 border-t border-[#E0E0E0] pt-4 text-sm tabular-nums">
             <div className="flex justify-between text-[#555555]">
-              <span>Subtotal</span>
+              <span>{t('checkout.subtotal')}</span>
               <span>{formatPrice(subtotal)}</span>
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-[#467867] font-medium">
-                <span>Discount</span>
+                <span>{t('checkout.discount')}</span>
                 <span>-{formatPrice(discount)}</span>
               </div>
             )}
             {giftCardCredit > 0 && (
               <div className="flex justify-between text-[#467867] font-medium">
-                <span>Gift Card Credit</span>
+                <span>{t('checkout.giftCardCredit')}</span>
                 <span>-{formatPrice(giftCardCredit)}</span>
               </div>
             )}
             <div className="flex justify-between text-[#555555]">
-              <span>Shipping</span>
-              <span>{shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
+              <span>{t('checkout.shipping')}</span>
+              <span>{shippingCost === 0 ? t('checkout.free') : formatPrice(shippingCost)}</span>
             </div>
             <div className="flex justify-between border-t border-[#D4D4D4] pt-3 text-lg font-bold text-black">
-              <span>Total</span>
+              <span>{t('checkout.total')}</span>
               <span>{formatPrice(amountDue)}</span>
             </div>
           </div>
@@ -987,10 +987,10 @@ export const CheckoutPage: React.FC = () => {
           >
             <span>
               {submitting
-                ? 'Placing Order...'
+                ? t('checkout.placingOrder')
                 : paymentMethod === 'cod'
-                  ? 'Place Cash on Delivery Order'
-                  : 'Save Order Pending Payment'}
+                  ? t('checkout.placeCod')
+                  : t('checkout.placePending')}
             </span>
             <ArrowRight className="h-4 w-4" />
           </button>

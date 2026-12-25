@@ -95,9 +95,9 @@ export const OrdersPage: React.FC = () => {
       >
         <div className="flex flex-col gap-5 border-b border-[#E5E5E5] pb-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-xs font-medium text-[#666666]">Order History &amp; Logistics</p>
+            <p className="text-xs font-medium text-[#666666]">{t('orders.kicker')}</p>
             <h1 className="mt-1 font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-black">
-              Orders &amp; Tracking
+              {t('orders.title')}
             </h1>
           </div>
           <div className="flex h-11 w-full max-w-sm items-center border border-[#D4D4D4] bg-white px-3 focus-within:border-black">
@@ -106,7 +106,7 @@ export const OrdersPage: React.FC = () => {
               type="search"
               value={lookupId}
               onChange={(e) => setLookupId(e.target.value)}
-              placeholder="Lookup order ID or tracking number"
+              placeholder={t('orders.searchPlaceholder')}
               className="w-full bg-transparent text-sm outline-none"
             />
           </div>
@@ -115,10 +115,10 @@ export const OrdersPage: React.FC = () => {
         {matchingOrders.length === 0 ? (
           <div className="py-20 text-center">
             <Package className="mx-auto h-10 w-10 text-[#BDBDBD] mb-3" />
-            <p className="font-display text-2xl font-bold uppercase text-black">No matching orders</p>
-            <p className="mt-1 text-sm text-[#666666]">
-              Try searching by Order ID such as SP-10042 or your checkout email address.
+            <p className="font-display text-2xl font-bold uppercase text-black">
+              {t('orders.noMatchTitle')}
             </p>
+            <p className="mt-1 text-sm text-[#666666]">{t('orders.noMatchSub')}</p>
           </div>
         ) : (
           <div className="mt-8 space-y-6">
@@ -146,10 +146,10 @@ export const OrdersPage: React.FC = () => {
                         </span>
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#666666] tabular-nums">
-                        <span>Placed {order.createdAt}</span>
+                        <span>{t('orders.placed')} {order.createdAt}</span>
                         <span className="hidden sm:inline" aria-hidden="true">·</span>
                         <span className="inline-flex items-center gap-1.5">
-                          <span>Tracking</span>
+                          <span>{t('orders.tracking')}</span>
                           <strong className="text-black font-semibold">{order.trackingNumber}</strong>
                           <button
                             type="button"
@@ -159,11 +159,11 @@ export const OrdersPage: React.FC = () => {
                           >
                             {isCopied ? (
                               <>
-                                <Check className="h-3 w-3 text-[#467867]" /> Copied
+                                <Check className="h-3 w-3 text-[#467867]" /> {t('orders.copied')}
                               </>
                             ) : (
                               <>
-                                <Copy className="h-3 w-3" /> Copy
+                                <Copy className="h-3 w-3" /> {t('orders.copy')}
                               </>
                             )}
                           </button>
@@ -174,7 +174,7 @@ export const OrdersPage: React.FC = () => {
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                       <div className="text-right tabular-nums mr-1">
-                        <p className="text-xs text-[#767677] uppercase">Total</p>
+                        <p className="text-xs text-[#767677] uppercase">{t('orders.total')}</p>
                         <p className="text-lg font-bold text-black">{formatPrice(order.total)}</p>
                       </div>
                       {isOrderEligibleForReturn(order) && (
@@ -193,7 +193,7 @@ export const OrdersPage: React.FC = () => {
                         className="inline-flex h-9 items-center gap-1.5 border border-black px-3 text-xs font-bold uppercase tracking-wider text-black hover:bg-black hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <FileText className="h-3.5 w-3.5" />
-                        Invoice
+                        {t('orders.invoice')}
                       </button>
                     </div>
                   </div>
@@ -203,10 +203,10 @@ export const OrdersPage: React.FC = () => {
                     <div className="mt-5 border border-[#EFEFEF] bg-[#FAFAFA] p-4 sm:p-5">
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                         <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-black">
-                          Shipment Progress
+                          {t('orders.progress')}
                         </p>
                         <p className="text-xs text-[#555555] tabular-nums">
-                          Est. Arrival:{' '}
+                          {t('orders.estArrival')}{' '}
                           <strong className="text-black font-semibold">
                             {tracking.estimatedArrival}
                           </strong>{' '}
@@ -288,7 +288,7 @@ export const OrdersPage: React.FC = () => {
                       <div className="mt-4 border border-[#D4D4D4] bg-[#FAFAFA] p-3.5 space-y-2 text-xs">
                         <p className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-black">
                           <RefreshCcw className="h-3.5 w-3.5 text-[#467867]" />
-                          Return / Exchange Requests ({orderReturns.length})
+                          {t('orders.returnRequests')} ({orderReturns.length})
                         </p>
                         <ul className="divide-y divide-[#EAEAEA]">
                           {orderReturns.map((req) => (
@@ -347,25 +347,28 @@ export const OrdersPage: React.FC = () => {
 
                   <div className="mt-4 flex flex-col gap-3 border-t border-[#EFEFEF] pt-4 text-xs text-[#555555] sm:flex-row sm:items-center sm:justify-between">
                     <p>
-                      Shipping to:{' '}
+                      {t('orders.shippingTo')}{' '}
                       <span className="font-medium text-black">
                         {order.shippingAddress.fullName}, {order.shippingAddress.city},{' '}
                         {order.shippingAddress.state} {order.shippingAddress.postalCode}
                       </span>
                     </p>
                     <div className="flex flex-wrap items-center gap-4 tabular-nums">
-                      <span>Subtotal {formatPrice(order.subtotal)}</span>
+                      <span>{t('orders.subtotal')} {formatPrice(order.subtotal)}</span>
                       {order.discount > 0 && (
                         <span className="text-[#467867] font-medium">
-                          Discount -{formatPrice(order.discount)}
+                          {t('orders.discount')} -{formatPrice(order.discount)}
                         </span>
                       )}
                       {order.giftCardApplied && order.giftCardApplied > 0 && (
                         <span className="text-[#467867] font-medium">
-                          Gift Card ({order.giftCardCode}) -{formatPrice(order.giftCardApplied)}
+                          {t('orders.giftCard')} ({order.giftCardCode}) -{formatPrice(order.giftCardApplied)}
                         </span>
                       )}
-                      <span>Shipping {order.shipping === 0 ? 'Free' : formatPrice(order.shipping)}</span>
+                      <span>
+                        {t('orders.shipping')}{' '}
+                        {order.shipping === 0 ? t('orders.free') : formatPrice(order.shipping)}
+                      </span>
                     </div>
                   </div>
                 </article>

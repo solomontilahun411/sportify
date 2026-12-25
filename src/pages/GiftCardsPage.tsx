@@ -123,7 +123,7 @@ export const GiftCardsPage: React.FC = () => {
   return (
     <main className="mx-auto max-w-[1200px] px-4 py-12 sm:px-6 lg:px-10">
       <div className="border-b border-[#E5E5E5] pb-6">
-        <p className="text-xs font-medium text-[#666666]">Instant Store Credit · Never Expires</p>
+        <p className="text-xs font-medium text-[#666666]">{t('giftCard.kicker')}</p>
         <h1 className="mt-1 font-display text-4xl sm:text-5xl font-extrabold uppercase tracking-tight text-black">
           {t('giftCard.title')}
         </h1>
@@ -135,7 +135,7 @@ export const GiftCardsPage: React.FC = () => {
         <form onSubmit={handleCreate} className="space-y-6">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-black mb-2.5">
-              1. Select Value (USD Base)
+              {t('giftCard.selectValue')}
             </p>
             <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
               {GIFT_CARD_PRESETS.map((amt) => {
@@ -183,7 +183,7 @@ export const GiftCardsPage: React.FC = () => {
 
           <div className="space-y-4 border-t border-[#E5E5E5] pt-6">
             <p className="text-xs font-bold uppercase tracking-wider text-black">
-              2. Recipient Details
+              {t('giftCard.recipientDetails')}
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
@@ -191,7 +191,7 @@ export const GiftCardsPage: React.FC = () => {
                   htmlFor="gc-recipient-name"
                   className="block text-xs font-semibold uppercase tracking-wider mb-1"
                 >
-                  Recipient Name *
+                  {t('giftCard.recipientName')}
                 </label>
                 <input
                   id="gc-recipient-name"
@@ -208,7 +208,7 @@ export const GiftCardsPage: React.FC = () => {
                   htmlFor="gc-recipient-email"
                   className="block text-xs font-semibold uppercase tracking-wider mb-1"
                 >
-                  Recipient Email *
+                  {t('giftCard.recipientEmail')}
                 </label>
                 <input
                   id="gc-recipient-email"
@@ -227,7 +227,7 @@ export const GiftCardsPage: React.FC = () => {
                 htmlFor="gc-sender-name"
                 className="block text-xs font-semibold uppercase tracking-wider mb-1"
               >
-                From (Your Name)
+                {t('giftCard.senderName')}
               </label>
               <input
                 id="gc-sender-name"
@@ -245,7 +245,7 @@ export const GiftCardsPage: React.FC = () => {
                   htmlFor="gc-message"
                   className="text-xs font-semibold uppercase tracking-wider"
                 >
-                  Personal Message (Optional)
+                  {t('giftCard.message')}
                 </label>
                 <span className="text-[11px] text-[#767677] tabular-nums">{message.length}/220</span>
               </div>
@@ -320,7 +320,7 @@ export const GiftCardsPage: React.FC = () => {
             <div className="border border-[#467867] bg-[#F5F9F7] p-5 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#467867]">
-                  Gift Card Issued &amp; Ready to Redeem
+                  {t('giftCard.issuedHeading')}
                 </p>
                 <button
                   type="button"
@@ -329,11 +329,11 @@ export const GiftCardsPage: React.FC = () => {
                 >
                   {copiedCode === latestCard.code ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-[#467867]" /> Copied
+                      <Check className="h-3.5 w-3.5 text-[#467867]" /> {t('giftCard.copied')}
                     </>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5" /> Copy Code
+                      <Copy className="h-3.5 w-3.5" /> {t('giftCard.copyCode')}
                     </>
                   )}
                 </button>
@@ -350,7 +350,7 @@ export const GiftCardsPage: React.FC = () => {
                 to="/checkout"
                 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-black underline underline-offset-4 hover:text-[#467867]"
               >
-                Go to Checkout <ArrowRight className="h-3.5 w-3.5" />
+                {t('giftCard.goToCheckout')} <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
           )}
@@ -380,7 +380,7 @@ export const GiftCardsPage: React.FC = () => {
                 type="submit"
                 className="h-10 bg-black px-4 text-xs font-bold uppercase tracking-wider text-white hover:bg-neutral-800 cursor-pointer whitespace-nowrap"
               >
-                Check
+                {t('giftCard.checkButton')}
               </button>
             </form>
 
@@ -405,7 +405,7 @@ export const GiftCardsPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between border-t border-[#EFEFEF] pt-2 tabular-nums">
-                  <span className="text-[#666666]">Remaining Balance</span>
+                  <span className="text-[#666666]">{t('giftCard.remainingBalance')}</span>
                   <span className="text-lg font-bold text-black">
                     {formatPrice(checkedCard.balance)}
                   </span>
@@ -425,23 +425,20 @@ export const GiftCardsPage: React.FC = () => {
         <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
           <div>
             <h2 className="font-display text-2xl font-bold uppercase text-black">
-              Saved &amp; Issued Gift Cards ({cards.length})
+              {t('giftCard.savedHeading')} ({cards.length})
             </h2>
-            <p className="text-xs text-[#666666] mt-0.5">
-              Use demo code <strong className="font-mono text-black">SPT-GIFT-2026-SAVE</strong> ($50
-              value) or any card you create above at checkout.
-            </p>
+            <p className="text-xs text-[#666666] mt-0.5">{t('giftCard.demoHint')}</p>
           </div>
         </div>
         <div className="overflow-x-auto border border-[#E5E5E5]">
           <table className="w-full text-left text-xs">
             <thead className="bg-[#F5F5F5] font-bold uppercase tracking-wider text-black">
               <tr>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Recipient</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Balance</th>
-                <th className="px-4 py-3 text-right">Action</th>
+                <th className="px-4 py-3">{t('giftCard.colCode')}</th>
+                <th className="px-4 py-3">{t('giftCard.colRecipient')}</th>
+                <th className="px-4 py-3">{t('giftCard.colStatus')}</th>
+                <th className="px-4 py-3 text-right">{t('giftCard.colBalance')}</th>
+                <th className="px-4 py-3 text-right">{t('giftCard.colAction')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#EFEFEF]">

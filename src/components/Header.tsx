@@ -10,16 +10,25 @@ import {
   User,
   X,
   ArrowRight,
+  Clock,
   GitCompareArrows,
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useCompare } from '../context/CompareContext';
+import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { MEGA_MENUS } from '../data/megaMenuData';
 import type { TranslationKey } from '../utils/compareAndI18n';
+import {
+  addRecentSearch,
+  loadRecentSearches,
+  POPULAR_SEARCH_TERMS,
+  removeRecentSearch,
+  saveRecentSearches,
+} from '../utils/smartSearchLogic';
 import { BrandLogo } from './BrandLogo';
 import { CurrencySwitcher } from './CurrencySwitcher';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -42,6 +51,7 @@ export const Header: React.FC = () => {
   const { user, wishlist } = useAuth();
   const { itemCount, openCart } = useCart();
   const { compareIds } = useCompare();
+  const { formatPrice } = useCurrency();
   const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,6 +63,7 @@ export const Header: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [activeMegaId, setActiveMegaId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [recentSearches, setRecentSearches] = useState<string[]>(() => loadRecentSearches());
   const [activeIndex, setActiveIndex] = useState(-1);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
@@ -124,9 +135,38 @@ export const Header: React.FC = () => {
   const mobileSearchData = useMemo(() => searchProducts(products, query, 6), [products, query]);
   const searchResults = searchData.matches;
 
+  const persistSearchTerm = (rawTerm: string) => {
+    const next = addRecentSearch(recentSearches, rawTerm);
+    if (next !== recentSearches) {
+      setRecentSearches(next);
+      saveRecentSearches(next);
+    }
+  };
+
+  const handleRemoveRecent = (term: string) => {
+    const next = removeRecentSearch(recentSearches, term);
+    setRecentSearches(next);
+    saveRecentSearches(next);
+  };
+
+  const handleClearRecent = () => {
+    setRecentSearches([]);
+    saveRecentSearches([]);
+  };
+
+  const runQuickSearch = (term: string) => {
+    setQuery(term);
+    persistSearchTerm(term);
+    setSearchOpen(false);
+    setMobileSearchOpen(false);
+    setActiveIndex(-1);
+    navigate(`/catalog?q=${encodeURIComponent(term)}`);
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = query.trim();
+    if (trimmed) persistSearchTerm(trimmed);
     setSearchOpen(false);
     setMobileSearchOpen(false);
     setActiveIndex(-1);
@@ -347,13 +387,79 @@ export const Header: React.FC = () => {
               <div
                 id="header-live-search-results"
                 role="listbox"
-                className="absolute right-0 top-11 w-[360px] bg-white border border-[#E5E5E5] shadow-xl p-3 z-50"
+                className="absolute right-0 top-11 w-[380px] bg-white border border-[#E5E5E5] shadow-xl p-3.5 z-50"
               >
+                {!query.trim() && (
+                  <div className="mb-3 space-y-3 border-b border-[#EFEFEF] pb-3">
+                    {recentSearches.length > 0 && (
+                      <div>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#666666]">
+                            <Clock className="h-3 w-3" />
+                            {t('search.recentSearches')}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={handleClearRecent}
+                            className="text-[10px] font-semibold text-[#666666] underline underline-offset-2 hover:text-black cursor-pointer"
+                          >
+                            {t('search.clearAll')}
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {recentSearches.map((term) => (
+                            <span
+                              key={term}
+                              className="inline-flex items-center border border-[#D4D4D4] bg-[#FAFAFA] text-[11px] text-black"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => runQuickSearch(term)}
+                                className="px-2 py-1 hover:bg-black hover:text-white transition-colors cursor-pointer"
+                              >
+                                {term}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveRecent(term)}
+                                aria-label={`Remove ${term} from recent searches`}
+                                className="px-1 py-1 text-[#767677] hover:text-black cursor-pointer"
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#666666] mb-1.5">
+                        {t('search.popularSearches')}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {POPULAR_SEARCH_TERMS.map((term) => (
+                          <button
+                            key={term}
+                            type="button"
+                            onClick={() => runQuickSearch(term)}
+                            className="border border-[#E0E0E0] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#333333] hover:border-black hover:bg-black hover:text-white transition-colors cursor-pointer"
+                          >
+                            {term}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between pb-2 mb-2 border-b border-[#EFEFEF]">
                   <span className="text-[11px] font-semibold tracking-wider uppercase text-[#666666]">
                     {query.trim()
-                      ? `${searchData.totalMatches} ${searchData.totalMatches === 1 ? 'Result' : 'Results'}`
-                      : 'Popular Right Now'}
+                      ? `${searchData.totalMatches} ${
+                          searchData.totalMatches === 1 ? t('search.result') : t('search.results')
+                        }`
+                      : t('search.popularRightNow')}
                   </span>
                   <button
                     type="button"
@@ -363,12 +469,12 @@ export const Header: React.FC = () => {
                     }}
                     className="text-xs text-[#666666] hover:text-black cursor-pointer"
                   >
-                    Close
+                    {t('search.close')}
                   </button>
                 </div>
                 {searchResults.length === 0 ? (
                   <p className="py-5 text-center text-xs text-[#666666]">
-                    No products matched &ldquo;{query}&rdquo;.
+                    {t('search.noMatches')} &ldquo;{query}&rdquo;.
                   </p>
                 ) : (
                   <ul className="space-y-1">
@@ -380,6 +486,7 @@ export const Header: React.FC = () => {
                             to={`/product/${product.slug}`}
                             onMouseEnter={() => setActiveIndex(idx)}
                             onClick={() => {
+                              if (query.trim()) persistSearchTerm(query.trim());
                               setSearchOpen(false);
                               setActiveIndex(-1);
                             }}
@@ -402,11 +509,13 @@ export const Header: React.FC = () => {
                                 {product.sportLabel} · {product.categoryLabel}
                               </p>
                               <div className="mt-0.5 flex items-center gap-2 text-xs tabular-nums">
-                                <span className="font-semibold text-black">${product.price}</span>
+                                <span className="font-semibold text-black">
+                                  {formatPrice(product.price, { compact: true })}
+                                </span>
                                 {product.originalPrice && product.originalPrice > product.price && (
                                   <>
                                     <span className="text-[#888888] line-through">
-                                      ${product.originalPrice}
+                                      {formatPrice(product.originalPrice, { compact: true })}
                                     </span>
                                     {product.discountPercent && (
                                       <span className="text-[10px] font-bold text-[#467867]">
@@ -428,7 +537,8 @@ export const Header: React.FC = () => {
                   onClick={handleSearchSubmit}
                   className="mt-2 flex w-full items-center justify-center gap-1.5 border-t border-[#EFEFEF] pt-2.5 text-xs font-semibold text-black hover:underline cursor-pointer"
                 >
-                  View all {searchData.totalMatches} results <ArrowRight className="h-3.5 w-3.5" />
+                  {t('search.viewAll')} {searchData.totalMatches} {t('search.results')}{' '}
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             )}
@@ -679,104 +789,172 @@ export const Header: React.FC = () => {
       )}
       {/* Mobile Live Search Overlay */}
       {mobileSearchOpen && (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <div
-            className="fixed inset-0 bg-black/50"
-            onClick={() => setMobileSearchOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="relative z-10 bg-white shadow-2xl max-h-[85vh] flex flex-col">
-            <form
-              onSubmit={handleSearchSubmit}
-              className="flex h-14 items-center gap-2 border-b border-[#E5E5E5] px-4"
+        <div className="fixed inset-0 z-50 md:hidden bg-white flex flex-col">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex h-14 shrink-0 items-center gap-2 border-b border-[#E5E5E5] px-4"
+          >
+            <Search className="h-4 w-4 text-[#666666] shrink-0" />
+            <input
+              ref={mobileSearchInputRef}
+              type="text"
+              role="searchbox"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setMobileSearchOpen(false);
+              }}
+              placeholder={t('header.searchPlaceholder')}
+              aria-label="Search products on mobile"
+              className="flex-1 bg-transparent text-sm text-[#111111] outline-none"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Clear search"
+                className="p-1 text-[#767677] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen(false)}
+              className="text-xs font-semibold uppercase tracking-wider text-black px-2 py-1 cursor-pointer"
             >
-              <Search className="h-4 w-4 text-[#666666] shrink-0" />
-              <input
-                ref={mobileSearchInputRef}
-                type="text"
-                role="searchbox"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') setMobileSearchOpen(false);
-                }}
-                placeholder="Search gear, sport, color, SKU..."
-                aria-label="Search products on mobile"
-                className="flex-1 bg-transparent text-sm text-[#111111] outline-none"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery('')}
-                  aria-label="Clear search"
-                  className="p-1 text-[#767677] cursor-pointer"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setMobileSearchOpen(false)}
-                className="text-xs font-semibold uppercase tracking-wider text-black px-2 py-1 cursor-pointer"
-              >
-                Cancel
-              </button>
-            </form>
-            <div className="overflow-y-auto p-4">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#666666] mb-2">
-                {query.trim()
-                  ? `${mobileSearchData.totalMatches} ${mobileSearchData.totalMatches === 1 ? 'Result' : 'Results'}`
-                  : 'Popular Right Now'}
-              </p>
-              {mobileSearchData.matches.length === 0 ? (
-                <p className="py-8 text-center text-xs text-[#666666]">
-                  No products matched &ldquo;{query}&rdquo;.
-                </p>
-              ) : (
-                <ul className="divide-y divide-[#F0F0F0]">
-                  {mobileSearchData.matches.map((product) => (
-                    <li key={product.id}>
-                      <Link
-                        to={`/product/${product.slug}`}
-                        onClick={() => setMobileSearchOpen(false)}
-                        className="flex items-center gap-3 py-2.5"
+              {t('search.cancel')}
+            </button>
+          </form>
+          <div className="flex-1 overflow-y-auto p-4">
+            {!query.trim() && (
+              <div className="mb-4 space-y-3 border-b border-[#EFEFEF] pb-3.5">
+                {recentSearches.length > 0 && (
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#666666]">
+                        <Clock className="h-3 w-3" />
+                        {t('search.recentSearches')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleClearRecent}
+                        className="text-[10px] font-semibold text-[#666666] underline cursor-pointer"
                       >
-                        <div className="h-12 w-14 shrink-0 overflow-hidden bg-[#F5F5F5]">
-                          <SafeImage
-                            src={product.images[0]}
-                            alt={product.name}
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-semibold text-[#111111] truncate">
-                            {product.name}
+                        {t('search.clearAll')}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {recentSearches.map((term) => (
+                        <span
+                          key={term}
+                          className="inline-flex items-center border border-[#D4D4D4] bg-[#FAFAFA] text-xs text-black"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => runQuickSearch(term)}
+                            className="px-2.5 py-1.5 cursor-pointer"
+                          >
+                            {term}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRecent(term)}
+                            aria-label={`Remove ${term} from recent searches`}
+                            className="px-1.5 py-1.5 text-[#767677] cursor-pointer"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#666666] mb-1.5">
+                    {t('search.popularSearches')}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {POPULAR_SEARCH_TERMS.map((term) => (
+                      <button
+                        key={term}
+                        type="button"
+                        onClick={() => runQuickSearch(term)}
+                        className="border border-[#E0E0E0] bg-white px-3 py-1.5 text-xs font-semibold text-[#333333] cursor-pointer"
+                      >
+                        {term}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#666666] mb-2">
+              {query.trim()
+                ? `${mobileSearchData.totalMatches} ${
+                    mobileSearchData.totalMatches === 1
+                      ? t('search.result')
+                      : t('search.results')
+                  }`
+                : t('search.popularRightNow')}
+            </p>
+            {mobileSearchData.matches.length === 0 ? (
+              <p className="py-8 text-center text-xs text-[#666666]">
+                {t('search.noMatches')} &ldquo;{query}&rdquo;.
+              </p>
+            ) : (
+              <ul className="divide-y divide-[#F0F0F0]">
+                {mobileSearchData.matches.map((product) => (
+                  <li key={product.id}>
+                    <Link
+                      to={`/product/${product.slug}`}
+                      onClick={() => {
+                        if (query.trim()) persistSearchTerm(query.trim());
+                        setMobileSearchOpen(false);
+                      }}
+                      className="flex items-center gap-3 py-2.5"
+                    >
+                      <div className="h-12 w-14 shrink-0 overflow-hidden bg-[#F5F5F5]">
+                        <SafeImage
+                          src={product.images[0]}
+                          alt={product.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-[#111111] truncate">
+                          {product.name}
+                        </p>
+                        <p className="text-[11px] text-[#666666] truncate">
+                          {product.sportLabel} · {product.categoryLabel}
+                        </p>
+                      </div>
+                      <div className="text-right tabular-nums shrink-0">
+                        <p className="text-sm font-semibold text-black">
+                          {formatPrice(product.price, { compact: true })}
+                        </p>
+                        {product.originalPrice && product.originalPrice > product.price && (
+                          <p className="text-[11px] text-[#888888] line-through">
+                            {formatPrice(product.originalPrice, { compact: true })}
                           </p>
-                          <p className="text-[11px] text-[#666666] truncate">
-                            {product.sportLabel} · {product.categoryLabel}
-                          </p>
-                        </div>
-                        <div className="text-right tabular-nums shrink-0">
-                          <p className="text-sm font-semibold text-black">${product.price}</p>
-                          {product.originalPrice && product.originalPrice > product.price && (
-                            <p className="text-[11px] text-[#888888] line-through">
-                              ${product.originalPrice}
-                            </p>
-                          )}
-                        </div>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button
-                type="button"
-                onClick={handleSearchSubmit}
-                className="mt-3 flex h-11 w-full items-center justify-center gap-2 bg-black text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
-              >
-                View all {mobileSearchData.totalMatches} results <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
+                        )}
+                      </div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="shrink-0 border-t border-[#E5E5E5] bg-white p-3">
+            <button
+              type="button"
+              onClick={handleSearchSubmit}
+              className="flex h-11 w-full items-center justify-center gap-2 bg-black text-xs font-bold uppercase tracking-wider text-white cursor-pointer"
+            >
+              {t('search.viewAll')} {mobileSearchData.totalMatches} {t('search.results')}{' '}
+              <ArrowRight className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}

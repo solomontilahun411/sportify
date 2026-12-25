@@ -12,31 +12,31 @@ import { PWAInstallButton } from './PWAInstallButton';
 const FOOTER_GROUPS: {
   titleKey: TranslationKey;
   title: string;
-  links: { label: string; to: string }[];
+  links: { label: string; labelKey?: TranslationKey; to: string }[];
 }[] = [
   {
     titleKey: 'footer.products',
     title: 'Products',
     links: [
-      { label: 'Running Shoes', to: '/catalog?category=running-shoes' },
-      { label: 'Basketball Shoes', to: '/catalog?category=basketball-shoes' },
-      { label: 'Lifestyle Sneakers', to: '/catalog?category=lifestyle-sneakers' },
-      { label: 'Sportswear', to: '/catalog?category=sportswear' },
-      { label: 'Training Clothes', to: '/catalog?category=training-clothes' },
-      { label: 'Accessories', to: '/catalog?category=accessories' },
-      { label: 'End of Year Sale', to: '/catalog?sale=true' },
+      { label: 'Running Shoes', labelKey: 'footer.link.runningShoes', to: '/catalog?category=running-shoes' },
+      { label: 'Basketball Shoes', labelKey: 'footer.link.basketballShoes', to: '/catalog?category=basketball-shoes' },
+      { label: 'Lifestyle Sneakers', labelKey: 'footer.link.lifestyleSneakers', to: '/catalog?category=lifestyle-sneakers' },
+      { label: 'Sportswear', labelKey: 'footer.link.sportswear', to: '/catalog?category=sportswear' },
+      { label: 'Training Clothes', labelKey: 'footer.link.trainingClothes', to: '/catalog?category=training-clothes' },
+      { label: 'Accessories', labelKey: 'footer.link.accessories', to: '/catalog?category=accessories' },
+      { label: 'End of Year Sale', labelKey: 'footer.link.sale', to: '/catalog?sale=true' },
     ],
   },
   {
     titleKey: 'footer.sports',
     title: 'Sports',
     links: [
-      { label: 'Running', to: '/catalog?sport=running' },
-      { label: 'Basketball', to: '/catalog?sport=basketball' },
-      { label: 'Football', to: '/catalog?sport=football' },
-      { label: 'Gym & Training', to: '/catalog?sport=gym-training' },
-      { label: 'Tennis', to: '/catalog?sport=tennis' },
-      { label: 'Outdoor', to: '/catalog?sport=outdoor' },
+      { label: 'Running', labelKey: 'footer.link.running', to: '/catalog?sport=running' },
+      { label: 'Basketball', labelKey: 'footer.link.basketball', to: '/catalog?sport=basketball' },
+      { label: 'Football', labelKey: 'footer.link.football', to: '/catalog?sport=football' },
+      { label: 'Gym & Training', labelKey: 'footer.link.gymTraining', to: '/catalog?sport=gym-training' },
+      { label: 'Tennis', labelKey: 'footer.link.tennis', to: '/catalog?sport=tennis' },
+      { label: 'Outdoor', labelKey: 'footer.link.outdoor', to: '/catalog?sport=outdoor' },
     ],
   },
   {
@@ -47,32 +47,32 @@ const FOOTER_GROUPS: {
       { label: 'Velocity Carbon', to: '/product/velocity-carbon-pro' },
       { label: 'Surge Court XI', to: '/product/surge-court-xi' },
       { label: 'Meridian Knit', to: '/product/meridian-knit-track-jacket' },
-      { label: 'New Arrivals', to: '/catalog?sort=newest' },
-      { label: 'Most Popular', to: '/catalog?sort=popular' },
+      { label: 'New Arrivals', labelKey: 'footer.link.newArrivals', to: '/catalog?sort=newest' },
+      { label: 'Most Popular', labelKey: 'footer.link.mostPopular', to: '/catalog?sort=popular' },
     ],
   },
   {
     titleKey: 'footer.support',
     title: 'Support',
     links: [
-      { label: 'Order Tracking', to: '/orders' },
-      { label: 'Returns & Exchanges', to: '/orders' },
-      { label: 'Gift Cards', to: '/gift-cards' },
-      { label: 'Shipping Info', to: '/checkout' },
-      { label: 'My Account', to: '/account' },
-      { label: 'Saved Wishlist', to: '/wishlist' },
-      { label: 'Admin Console', to: '/admin' },
+      { label: 'Order Tracking', labelKey: 'footer.link.orderTracking', to: '/orders' },
+      { label: 'Returns & Exchanges', labelKey: 'footer.link.returnsExchanges', to: '/orders' },
+      { label: 'Gift Cards', labelKey: 'footer.link.giftCards', to: '/gift-cards' },
+      { label: 'Shipping Info', labelKey: 'footer.link.shippingInfo', to: '/checkout' },
+      { label: 'My Account', labelKey: 'footer.link.myAccount', to: '/account' },
+      { label: 'Saved Wishlist', labelKey: 'footer.link.savedWishlist', to: '/wishlist' },
+      { label: 'Admin Console', labelKey: 'footer.link.adminConsole', to: '/admin' },
     ],
   },
   {
     titleKey: 'footer.companyInfo',
     title: 'Company Info',
     links: [
-      { label: 'About SPORTIFY', to: '/about' },
-      { label: 'Editorial Stories', to: '/#editorial' },
-      { label: 'Club Rewards', to: '/account' },
-      { label: 'Sustainability', to: '/about' },
-      { label: 'Contact Us', to: '/contact' },
+      { label: 'About SPORTIFY', labelKey: 'footer.link.about', to: '/about' },
+      { label: 'Editorial Stories', labelKey: 'footer.link.editorial', to: '/#editorial' },
+      { label: 'Club Rewards', labelKey: 'footer.link.clubRewards', to: '/account' },
+      { label: 'Sustainability', labelKey: 'footer.link.sustainability', to: '/about' },
+      { label: 'Contact Us', labelKey: 'footer.link.contact', to: '/contact' },
     ],
   },
 ];
@@ -158,7 +158,7 @@ export const Footer: React.FC = () => {
                         to={link.to}
                         className="text-[13px] text-neutral-400 hover:text-white transition-colors"
                       >
-                        {link.label}
+                        {link.labelKey ? t(link.labelKey) : link.label}
                       </Link>
                     </li>
                   ))}
