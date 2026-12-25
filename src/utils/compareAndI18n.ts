@@ -165,6 +165,41 @@ const EN_MESSAGES = {
   'footer.accessibility': 'Accessibility',
   'footer.shippingReturns': 'Shipping & Returns',
   'footer.rights': 'All rights reserved.',
+
+  // Smart Size Finder
+  'sizeFinder.openButton': 'Find My Size',
+  'sizeFinder.title': 'Smart Size Finder',
+  'sizeFinder.subtitle': 'Enter your measurements for an instant SPORTIFY size recommendation.',
+  'sizeFinder.footwearTab': 'Footwear',
+  'sizeFinder.apparelTab': 'Apparel',
+  'sizeFinder.footLength': 'Foot Length (Heel to Toe)',
+  'sizeFinder.height': 'Height (cm)',
+  'sizeFinder.weight': 'Weight (kg)',
+  'sizeFinder.fitPref': 'Fit Preference',
+  'sizeFinder.fitSlim': 'Slim',
+  'sizeFinder.fitRegular': 'Regular',
+  'sizeFinder.fitRelaxed': 'Relaxed',
+  'sizeFinder.recommendedLabel': 'Recommended Size',
+  'sizeFinder.selectSize': 'Select This Size',
+  'sizeFinder.notListed': 'Not available for this item',
+
+  // Back-in-Stock Alert
+  'stockAlert.heading': 'Notify Me When Back in Stock',
+  'stockAlert.sub': 'Enter your email and we will alert you as soon as this size is restocked.',
+  'stockAlert.lowHint': 'Need a different size or extra stock? Get a restock alert.',
+  'stockAlert.emailPlaceholder': 'Enter your email address',
+  'stockAlert.submit': 'Notify Me',
+  'stockAlert.subscribed': 'Alert saved. We will notify you when restocked.',
+  'stockAlert.duplicate': 'You are already subscribed for this size.',
+  'stockAlert.invalidEmail': 'Please enter a valid email address.',
+
+  // Admin Exports
+  'adminExport.ordersCsv': 'Orders CSV',
+  'adminExport.customersCsv': 'Customers CSV',
+  'adminExport.inventoryCsv': 'Inventory CSV',
+  'adminExport.summaryCsv': 'Summary Report',
+  'adminExport.printReport': 'Print Report',
+  'adminExport.alertsCsv': 'Alerts CSV',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;
@@ -281,6 +316,41 @@ const AM_MESSAGES: Record<TranslationKey, string> = {
   'footer.accessibility': 'ተደራሽነት',
   'footer.shippingReturns': 'መላኪያ እና መመለሻ',
   'footer.rights': 'መብቱ በህግ የተጠበቀ ነው።',
+
+  // Smart Size Finder
+  'sizeFinder.openButton': 'መጠኔን ፈልግ',
+  'sizeFinder.title': 'ትክክለኛ መጠን ፈላጊ',
+  'sizeFinder.subtitle': 'በእግር ወይም በሰውነት ልኬትዎ ትክክለኛውን የSPORTIFY መጠን ወዲያውኑ ይወቁ።',
+  'sizeFinder.footwearTab': 'ጫማ',
+  'sizeFinder.apparelTab': 'አልባሳት',
+  'sizeFinder.footLength': 'የእግር ርዝመት (ከተረከዝ እስከ ጣት)',
+  'sizeFinder.height': 'ቁመት (cm)',
+  'sizeFinder.weight': 'ክብደት (kg)',
+  'sizeFinder.fitPref': 'የአለባበስ ምርጫ',
+  'sizeFinder.fitSlim': 'ጠባብ',
+  'sizeFinder.fitRegular': 'መደበኛ',
+  'sizeFinder.fitRelaxed': 'ሰፋ ያለ',
+  'sizeFinder.recommendedLabel': 'የተጠቆመ መጠን',
+  'sizeFinder.selectSize': 'ይህን መጠን ምረጥ',
+  'sizeFinder.notListed': 'ለዚህ ምርት አልተዘጋጀም',
+
+  // Back-in-Stock Alert
+  'stockAlert.heading': 'እቃው ሲመለስ አሳውቀኝ',
+  'stockAlert.sub': 'ኢሜልዎን ያስገቡና ይህ መጠን ክምችት ላይ ሲገባ እናሳውቅዎታለን።',
+  'stockAlert.lowHint': 'ክምችቱ እያለቀ ነው፤ ሲጨመር ማሳወቂያ ይቀበሉ።',
+  'stockAlert.emailPlaceholder': 'የኢሜል አድራሻዎን ያስገቡ',
+  'stockAlert.submit': 'አሳውቀኝ',
+  'stockAlert.subscribed': 'ማሳወቂያ ተመዝግቧል። እቃው ሲመለስ እናሳውቅዎታለን።',
+  'stockAlert.duplicate': 'ለዚህ መጠን ቀድመው ተመዝግበዋል።',
+  'stockAlert.invalidEmail': 'እባክዎ ትክክለኛ የኢሜል አድራሻ ያስገቡ።',
+
+  // Admin Exports
+  'adminExport.ordersCsv': 'ትዕዛዞች CSV',
+  'adminExport.customersCsv': 'ደንበኞች CSV',
+  'adminExport.inventoryCsv': 'ክምችት CSV',
+  'adminExport.summaryCsv': 'ማጠቃለያ ሪፖርት',
+  'adminExport.printReport': 'ሪፖርት አትም',
+  'adminExport.alertsCsv': 'ማሳወቂያዎች CSV',
 };
 
 export function translate(lang: LanguageCode, key: TranslationKey): string {

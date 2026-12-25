@@ -14,16 +14,19 @@ import {
   Star,
   Truck,
 } from 'lucide-react';
+import { BackInStockAlertCard } from '../components/BackInStockAlertCard';
 import { ImageLightboxModal } from '../components/ImageLightboxModal';
 import { ProductCard } from '../components/ProductCard';
 import { ProductReviewsSection } from '../components/ProductReviewsSection';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { SafeImage } from '../components/SafeImage';
 import { SizeGuideModal } from '../components/SizeGuideModal';
+import { SmartSizeFinderModal } from '../components/SmartSizeFinderModal';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useCompare } from '../context/CompareContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import {
   getCompleteTheLook,
@@ -38,6 +41,7 @@ export const ProductDetailPage: React.FC = () => {
   const { addToCart } = useCart();
   const { isCompared, toggleCompare } = useCompare();
   const { formatPrice } = useCurrency();
+  const { t } = useLanguage();
   const { isWishlisted, toggleWishlist, user } = useAuth();
 
   const product = products.find((p) => p.slug === slug);
@@ -53,6 +57,7 @@ export const ProductDetailPage: React.FC = () => {
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [quantity, setQuantity] = useState(1);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const [sizeFinderOpen, setSizeFinderOpen] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [openAccordion, setOpenAccordion] = useState<'specs' | 'description' | 'delivery' | null>(
     'specs'
@@ -363,13 +368,20 @@ export const ProductDetailPage: React.FC = () => {
           <div className="mt-7">
             <div className="flex items-center justify-between gap-2 mb-2.5">
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-black">Select Size</p>
-              <div className="flex items-center gap-4">
+              <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                <button
+                  type="button"
+                  onClick={() => setSizeFinderOpen(true)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#467867] underline underline-offset-4 hover:text-black cursor-pointer"
+                >
+                  <Ruler className="h-3.5 w-3.5" />
+                  <span>{t('sizeFinder.openButton')}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setSizeGuideOpen(true)}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-black underline underline-offset-4 hover:opacity-70 cursor-pointer"
                 >
-                  <Ruler className="h-3.5 w-3.5" />
                   <span>Size Guide</span>
                 </button>
                 <span className="text-xs text-[#666666] tabular-nums">
@@ -459,6 +471,12 @@ export const ProductDetailPage: React.FC = () => {
               <GitCompareArrows className="h-5 w-5" />
             </button>
           </div>
+
+          <BackInStockAlertCard
+            product={product}
+            selectedSize={activeSize}
+            defaultEmail={user?.email ?? ''}
+          />
 
           {/* Delivery trust lines */}
           <div className="mt-7 space-y-3 border-t border-[#E5E5E5] py-5 text-xs text-[#333333]">
@@ -666,6 +684,13 @@ export const ProductDetailPage: React.FC = () => {
         isOpen={sizeGuideOpen}
         onClose={() => setSizeGuideOpen(false)}
         initialTab={getSizeGuideTabForProduct(product.category, product.gender)}
+      />
+
+      <SmartSizeFinderModal
+        isOpen={sizeFinderOpen}
+        onClose={() => setSizeFinderOpen(false)}
+        product={product}
+        onSelectSize={(size) => setSelectedSize(size)}
       />
     </main>
   );

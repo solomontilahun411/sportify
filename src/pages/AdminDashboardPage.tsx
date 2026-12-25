@@ -17,6 +17,7 @@ import {
 import { AnalyticsTab } from '../components/admin/AnalyticsTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
 import { CustomersTab } from '../components/admin/CustomersTab';
+import { ExportReportsBar } from '../components/admin/ExportReportsBar';
 import { InventoryTab } from '../components/admin/InventoryTab';
 import { OrdersTab } from '../components/admin/OrdersTab';
 import { ReviewsTab } from '../components/admin/ReviewsTab';
@@ -26,6 +27,7 @@ import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { ASSETS } from '../data/catalogData';
 import type { Gender, Order, OrderStatus, Product, ProductCategory, SportSlug } from '../types/store';
+import { buildOrdersCsv, downloadCsvFile } from '../utils/adminReportsAndFit';
 import { LOW_STOCK_THRESHOLD } from '../utils/storeLogic';
 
 type AdminTab = 'overview' | 'products' | 'inventory' | 'orders' | 'coupons' | 'reviews' | 'customers';
@@ -150,24 +152,8 @@ export const AdminDashboardPage: React.FC = () => {
   };
 
   const handleExportCsv = () => {
-    const headers = ['Order ID', 'Customer', 'Email', 'Status', 'Payment', 'Total', 'Date'];
-    const rows = orders.map((o) => [
-      o.id,
-      o.customerName,
-      o.customerEmail,
-      o.status,
-      o.paymentStatus,
-      o.total.toFixed(2),
-      o.createdAt,
-    ]);
-    const csv = [headers, ...rows].map((r) => r.map((v) => `"${v}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'sportify-orders-report.csv';
-    a.click();
-    URL.revokeObjectURL(url);
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`sportify-orders-${stamp}.csv`, buildOrdersCsv(orders));
   };
 
   if (!user || user.role !== 'admin') {
@@ -231,8 +217,13 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
+      {/* Export & Reports Bar */}
+      <div className="mt-5">
+        <ExportReportsBar orders={orders} products={products} users={allUsers} />
+      </div>
+
       {/* Tabs */}
-      <div className="mt-6 flex overflow-x-auto gap-1 border-b border-[#E5E5E5]">
+      <div className="mt-4 flex overflow-x-auto gap-1 border-b border-[#E5E5E5] print:hidden">
         {(
           [
             { id: 'overview', label: 'Analytics', icon: BarChart3 },
