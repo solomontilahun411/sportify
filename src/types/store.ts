@@ -135,6 +135,8 @@ export interface Order {
   trackingNumber: string;
   giftWrap?: boolean;
   giftNote?: string;
+  giftCardCode?: string;
+  giftCardApplied?: number;
 }
 
 export interface Coupon {

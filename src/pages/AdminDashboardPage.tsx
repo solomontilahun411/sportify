@@ -13,13 +13,17 @@ import {
   Boxes,
   Tag,
   MessageSquare,
+  RefreshCcw,
+  Gift,
 } from 'lucide-react';
 import { AnalyticsTab } from '../components/admin/AnalyticsTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
 import { CustomersTab } from '../components/admin/CustomersTab';
 import { ExportReportsBar } from '../components/admin/ExportReportsBar';
+import { GiftCardsTab } from '../components/admin/GiftCardsTab';
 import { InventoryTab } from '../components/admin/InventoryTab';
 import { OrdersTab } from '../components/admin/OrdersTab';
+import { ReturnsTab } from '../components/admin/ReturnsTab';
 import { ReviewsTab } from '../components/admin/ReviewsTab';
 import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { SafeImage } from '../components/SafeImage';
@@ -28,9 +32,19 @@ import { useStore } from '../context/StoreContext';
 import { ASSETS } from '../data/catalogData';
 import type { Gender, Order, OrderStatus, Product, ProductCategory, SportSlug } from '../types/store';
 import { buildOrdersCsv, downloadCsvFile } from '../utils/adminReportsAndFit';
+import { loadReturnRequests } from '../utils/returnsAndGiftCards';
 import { LOW_STOCK_THRESHOLD } from '../utils/storeLogic';
 
-type AdminTab = 'overview' | 'products' | 'inventory' | 'orders' | 'coupons' | 'reviews' | 'customers';
+type AdminTab =
+  | 'overview'
+  | 'products'
+  | 'inventory'
+  | 'orders'
+  | 'returns'
+  | 'gift-cards'
+  | 'coupons'
+  | 'reviews'
+  | 'customers';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, allUsers, login } = useAuth();
@@ -38,6 +52,9 @@ export const AdminDashboardPage: React.FC = () => {
     useStore();
 
   const [tab, setTab] = useState<AdminTab>('overview');
+  const [openReturnsCount, setOpenReturnsCount] = useState(
+    () => loadReturnRequests().filter((r) => r.status === 'Requested').length
+  );
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
@@ -230,6 +247,8 @@ export const AdminDashboardPage: React.FC = () => {
             { id: 'products', label: `Products (${products.length})`, icon: Package },
             { id: 'inventory', label: `Inventory (${metrics.lowStock} low)`, icon: Boxes },
             { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingCart },
+            { id: 'returns', label: openReturnsCount > 0 ? `Returns (${openReturnsCount})` : 'Returns', icon: RefreshCcw },
+            { id: 'gift-cards', label: 'Gift Cards', icon: Gift },
             { id: 'coupons', label: `Coupons (${coupons.length})`, icon: Tag },
             { id: 'reviews', label: `Reviews (${reviews.length})`, icon: MessageSquare },
             { id: 'customers', label: `Customers (${allUsers.length})`, icon: Users },
@@ -328,6 +347,10 @@ export const AdminDashboardPage: React.FC = () => {
             onOpenInvoice={(order) => setInvoiceOrder(order)}
           />
         )}
+
+        {tab === 'returns' && <ReturnsTab onCountChange={setOpenReturnsCount} />}
+
+        {tab === 'gift-cards' && <GiftCardsTab />}
 
         {tab === 'inventory' && <InventoryTab />}
 

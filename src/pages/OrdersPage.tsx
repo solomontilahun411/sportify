@@ -7,23 +7,35 @@ import {
   FileText,
   Gift,
   Package,
+  RefreshCcw,
   Search,
   Truck,
 } from 'lucide-react';
 import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
+import { ReturnExchangeModal } from '../components/ReturnExchangeModal';
 import { SafeImage } from '../components/SafeImage';
 import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
+import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import type { Order } from '../types/store';
 import { getOrderTrackingState } from '../utils/orderAndCurrency';
+import {
+  isOrderEligibleForReturn,
+  loadReturnRequests,
+  type ReturnRequest,
+  saveReturnRequests,
+} from '../utils/returnsAndGiftCards';
 
 export const OrdersPage: React.FC = () => {
   const { orders, addToast } = useStore();
   const { user } = useAuth();
   const { formatPrice } = useCurrency();
+  const { t } = useLanguage();
   const [lookupId, setLookupId] = useState('');
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
+  const [returnOrder, setReturnOrder] = useState<Order | null>(null);
+  const [returnRequests, setReturnRequests] = useState<ReturnRequest[]>(() => loadReturnRequests());
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const matchingOrders = lookupId.trim()
@@ -160,11 +172,21 @@ export const OrdersPage: React.FC = () => {
                         <span>{order.paymentStatus}</span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                      <div className="text-right tabular-nums mr-1">
                         <p className="text-xs text-[#767677] uppercase">Total</p>
                         <p className="text-lg font-bold text-black">{formatPrice(order.total)}</p>
                       </div>
+                      {isOrderEligibleForReturn(order) && (
+                        <button
+                          type="button"
+                          onClick={() => setReturnOrder(order)}
+                          className="inline-flex h-9 items-center gap-1.5 border border-[#D4D4D4] bg-white px-3 text-xs font-bold uppercase tracking-wider text-black hover:border-black transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          <RefreshCcw className="h-3.5 w-3.5" />
+                          {t('returns.button')}
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setInvoiceOrder(order)}
@@ -258,6 +280,48 @@ export const OrdersPage: React.FC = () => {
                     </div>
                   )}
 
+                  {/* Active Return / Exchange Requests for this order */}
+                  {(() => {
+                    const orderReturns = returnRequests.filter((r) => r.orderId === order.id);
+                    if (orderReturns.length === 0) return null;
+                    return (
+                      <div className="mt-4 border border-[#D4D4D4] bg-[#FAFAFA] p-3.5 space-y-2 text-xs">
+                        <p className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-black">
+                          <RefreshCcw className="h-3.5 w-3.5 text-[#467867]" />
+                          Return / Exchange Requests ({orderReturns.length})
+                        </p>
+                        <ul className="divide-y divide-[#EAEAEA]">
+                          {orderReturns.map((req) => (
+                            <li key={req.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-1 last:pb-0">
+                              <div className="min-w-0">
+                                <span className="font-bold text-black tabular-nums">{req.id}</span>
+                                <span className="mx-1.5 text-[#999999]" aria-hidden="true">·</span>
+                                <span className="uppercase font-semibold text-[#333333]">
+                                  {req.type === 'exchange'
+                                    ? `Exchange ${req.originalSize} → ${req.exchangeSize}`
+                                    : 'Return'}
+                                </span>
+                                <span className="mx-1.5 text-[#999999]" aria-hidden="true">·</span>
+                                <span className="text-[#555555]">{req.productName}</span>
+                              </div>
+                              <span
+                                className={`font-bold uppercase tracking-wider ${
+                                  req.status === 'Rejected'
+                                    ? 'text-red-600'
+                                    : req.status === 'Completed' || req.status === 'Approved'
+                                      ? 'text-[#467867]'
+                                      : 'text-black'
+                                }`}
+                              >
+                                {req.status}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })()}
+
                   <ul className="mt-5 divide-y divide-[#F0F0F0]">
                     {order.items.map((item, idx) => (
                       <li key={idx} className="flex items-center gap-4 py-3">
@@ -296,6 +360,11 @@ export const OrdersPage: React.FC = () => {
                           Discount -{formatPrice(order.discount)}
                         </span>
                       )}
+                      {order.giftCardApplied && order.giftCardApplied > 0 && (
+                        <span className="text-[#467867] font-medium">
+                          Gift Card ({order.giftCardCode}) -{formatPrice(order.giftCardApplied)}
+                        </span>
+                      )}
                       <span>Shipping {order.shipping === 0 ? 'Free' : formatPrice(order.shipping)}</span>
                     </div>
                   </div>
@@ -307,6 +376,15 @@ export const OrdersPage: React.FC = () => {
       </main>
 
       <OrderInvoiceModal order={invoiceOrder} onClose={() => setInvoiceOrder(null)} />
+      <ReturnExchangeModal
+        order={returnOrder}
+        existingRequests={returnRequests}
+        onClose={() => setReturnOrder(null)}
+        onSubmitted={(updated) => {
+          setReturnRequests(updated);
+          saveReturnRequests(updated);
+        }}
+      />
     </>
   );
 };

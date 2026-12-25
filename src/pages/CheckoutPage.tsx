@@ -27,6 +27,12 @@ import {
   getEligibleCoupons,
 } from '../utils/checkoutLogic';
 import { MAX_GIFT_NOTE_LENGTH, sanitizeGiftNote } from '../utils/orderAndCurrency';
+import {
+  calculateGiftCardRedemption,
+  loadGiftCards,
+  redeemGiftCard,
+  saveGiftCards,
+} from '../utils/returnsAndGiftCards';
 
 export const CheckoutPage: React.FC = () => {
   const { user, addAddress, awardClubPoints } = useAuth();
@@ -70,13 +76,25 @@ export const CheckoutPage: React.FC = () => {
   const [giftNote, setGiftNote] = useState('');
   const [promoCode, setPromoCode] = useState('');
   const [promoFeedback, setPromoFeedback] = useState('');
+  const [giftCardInput, setGiftCardInput] = useState('');
+  const [appliedGiftCardCode, setAppliedGiftCardCode] = useState<string | null>(null);
+  const [giftCardFeedback, setGiftCardFeedback] = useState('');
+  const [giftCards, setGiftCards] = useState(() => loadGiftCards());
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState<Order | null>(null);
   const [earnedPoints, setEarnedPoints] = useState(0);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
 
-  const pointsPreview = useMemo(() => computePointsEarned(total), [total]);
+  const giftCardCalc = useMemo(() => {
+    if (!appliedGiftCardCode) return null;
+    return calculateGiftCardRedemption(giftCards, appliedGiftCardCode, total);
+  }, [appliedGiftCardCode, giftCards, total]);
+
+  const giftCardCredit = giftCardCalc?.ok ? giftCardCalc.amountToApply : 0;
+  const amountDue = Math.max(0, Math.round((total - giftCardCredit) * 100) / 100);
+
+  const pointsPreview = useMemo(() => computePointsEarned(amountDue), [amountDue]);
   const eligibleCoupons = useMemo(() => getEligibleCoupons(coupons, subtotal), [coupons, subtotal]);
   const deliveryEstimates = useMemo(
     () => ({
@@ -145,6 +163,11 @@ export const CheckoutPage: React.FC = () => {
               <div>
                 <p className="text-xs text-[#767677] uppercase">Order Total</p>
                 <p className="mt-1 font-bold text-black">{formatPrice(confirmedOrder.total)}</p>
+                {confirmedOrder.giftCardApplied && confirmedOrder.giftCardApplied > 0 && (
+                  <p className="text-[11px] text-[#467867] font-medium">
+                    Includes -{formatPrice(confirmedOrder.giftCardApplied)} gift card
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-xs text-[#767677] uppercase">Estimated Arrival</p>
@@ -297,11 +320,22 @@ export const CheckoutPage: React.FC = () => {
         subtotal,
         discount,
         shipping: shippingCost,
-        total,
+        total: amountDue,
         couponCode: coupon?.code,
         giftWrap: giftWrap || undefined,
         giftNote: sanitizeGiftNote(giftNote) || undefined,
+        giftCardCode: giftCardCredit > 0 && appliedGiftCardCode ? appliedGiftCardCode : undefined,
+        giftCardApplied: giftCardCredit > 0 ? giftCardCredit : undefined,
       });
+
+      if (giftCardCredit > 0 && appliedGiftCardCode) {
+        const redeemed = redeemGiftCard(giftCards, appliedGiftCardCode, giftCardCredit, order.id);
+        if (redeemed.ok) {
+          setGiftCards(redeemed.cards);
+          saveGiftCards(redeemed.cards);
+        }
+        setAppliedGiftCardCode(null);
+      }
 
       if (user && selectedAddressId === 'new' && saveNewAddress) {
         addAddress({
@@ -352,6 +386,30 @@ export const CheckoutPage: React.FC = () => {
     const res = await applyCouponAsync(code);
     setPromoFeedback(res.message);
     if (res.ok) setPromoCode('');
+  };
+
+  const handleApplyGiftCard = () => {
+    const clean = giftCardInput.trim();
+    if (!clean) return;
+    const latestCards = loadGiftCards();
+    setGiftCards(latestCards);
+    const calc = calculateGiftCardRedemption(latestCards, clean, total);
+    if (!calc.ok) {
+      const msg =
+        calc.reason === 'not_found'
+          ? 'Gift card code not found.'
+          : calc.reason === 'disabled'
+            ? 'This gift card is disabled.'
+            : calc.reason === 'empty_balance'
+              ? 'This gift card has a $0.00 balance.'
+              : 'Order total is already $0.00.';
+      setGiftCardFeedback(msg);
+      return;
+    }
+    setAppliedGiftCardCode(calc.card!.code);
+    setGiftCardInput('');
+    setGiftCardFeedback('');
+    addToast(`Gift card ${calc.card!.code} applied (-${formatPrice(calc.amountToApply)})`, 'success');
   };
 
   return (
@@ -840,6 +898,50 @@ export const CheckoutPage: React.FC = () => {
             )}
           </div>
 
+          {/* Gift Card Redemption */}
+          <div className="border-t border-[#E0E0E0] pt-4 space-y-2">
+            {appliedGiftCardCode && giftCardCredit > 0 ? (
+              <div className="flex items-center justify-between text-xs bg-white px-3 py-2 border border-[#467867]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-black">
+                  <Gift className="h-3.5 w-3.5 text-[#467867]" />
+                  <span className="font-mono">{appliedGiftCardCode}</span>
+                  <span className="text-[#467867] tabular-nums">(-{formatPrice(giftCardCredit)})</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setAppliedGiftCardCode(null)}
+                  className="underline text-[#666666] hover:text-black cursor-pointer"
+                >
+                  Remove
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={giftCardInput}
+                  onChange={(e) => {
+                    setGiftCardInput(e.target.value);
+                    if (giftCardFeedback) setGiftCardFeedback('');
+                  }}
+                  placeholder="Gift card (SPT-GIFT-2026-SAVE)"
+                  aria-label="Gift card code"
+                  className="h-10 flex-1 border border-[#D4D4D4] bg-white px-3 text-xs font-mono uppercase outline-none focus:border-black"
+                />
+                <button
+                  type="button"
+                  onClick={handleApplyGiftCard}
+                  className="h-10 border border-black bg-white px-4 text-xs font-bold uppercase tracking-wider hover:bg-black hover:text-white transition-colors cursor-pointer"
+                >
+                  Redeem
+                </button>
+              </div>
+            )}
+            {giftCardFeedback && !appliedGiftCardCode && (
+              <p className="text-[11px] text-red-600">{giftCardFeedback}</p>
+            )}
+          </div>
+
           <div className="space-y-2 border-t border-[#E0E0E0] pt-4 text-sm tabular-nums">
             <div className="flex justify-between text-[#555555]">
               <span>Subtotal</span>
@@ -851,13 +953,19 @@ export const CheckoutPage: React.FC = () => {
                 <span>-{formatPrice(discount)}</span>
               </div>
             )}
+            {giftCardCredit > 0 && (
+              <div className="flex justify-between text-[#467867] font-medium">
+                <span>Gift Card Credit</span>
+                <span>-{formatPrice(giftCardCredit)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-[#555555]">
               <span>Shipping</span>
               <span>{shippingCost === 0 ? 'Free' : formatPrice(shippingCost)}</span>
             </div>
             <div className="flex justify-between border-t border-[#D4D4D4] pt-3 text-lg font-bold text-black">
               <span>Total</span>
-              <span>{formatPrice(total)}</span>
+              <span>{formatPrice(amountDue)}</span>
             </div>
           </div>
 

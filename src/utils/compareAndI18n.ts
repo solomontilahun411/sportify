@@ -200,6 +200,17 @@ const EN_MESSAGES = {
   'adminExport.summaryCsv': 'Summary Report',
   'adminExport.printReport': 'Print Report',
   'adminExport.alertsCsv': 'Alerts CSV',
+
+  // Gift Cards & Returns
+  'header.giftCards': 'Gift Cards',
+  'returns.button': 'Return / Exchange',
+  'returns.title': 'Return or Exchange Request',
+  'returns.subtitle': 'Unworn gear may be returned or exchanged within 60 days of delivery.',
+  'returns.submit': 'Submit Request',
+  'giftCard.title': 'Digital Gift Cards',
+  'giftCard.subtitle': 'Send instant SPORTIFY store credit redeemable on any footwear, apparel, or gear order.',
+  'giftCard.createButton': 'Create Gift Card',
+  'giftCard.checkBalance': 'Check Card Balance',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;
@@ -351,6 +362,17 @@ const AM_MESSAGES: Record<TranslationKey, string> = {
   'adminExport.summaryCsv': 'ማጠቃለያ ሪፖርት',
   'adminExport.printReport': 'ሪፖርት አትም',
   'adminExport.alertsCsv': 'ማሳወቂያዎች CSV',
+
+  // Gift Cards & Returns
+  'header.giftCards': 'የስጦታ ካርድ',
+  'returns.button': 'መልስ / ቀይር',
+  'returns.title': 'የመመለሻ ወይም መቀየሪያ ጥያቄ',
+  'returns.subtitle': 'ያልተለበሱ እቃዎች በ60 ቀናት ውስጥ ሊመለሱ ወይም ሊቀየሩ ይችላሉ።',
+  'returns.submit': 'ጥያቄ ላክ',
+  'giftCard.title': 'ዲጂታል የስጦታ ካርድ',
+  'giftCard.subtitle': 'በማንኛውም የSPORTIFY ግዢ ላይ የሚሰራ ፈጣን የስጦታ ካርድ ይፍጠሩ ወይም ይላኩ።',
+  'giftCard.createButton': 'የስጦታ ካርድ ፍጠር',
+  'giftCard.checkBalance': 'ቀሪ ሂሳብ አረጋግጥ',
 };
 
 export function translate(lang: LanguageCode, key: TranslationKey): string {

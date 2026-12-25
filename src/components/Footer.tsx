@@ -57,6 +57,7 @@ const FOOTER_GROUPS: {
     links: [
       { label: 'Order Tracking', to: '/orders' },
       { label: 'Returns & Exchanges', to: '/orders' },
+      { label: 'Gift Cards', to: '/gift-cards' },
       { label: 'Shipping Info', to: '/checkout' },
       { label: 'My Account', to: '/account' },
       { label: 'Saved Wishlist', to: '/wishlist' },

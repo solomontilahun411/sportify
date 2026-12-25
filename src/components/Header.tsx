@@ -216,6 +216,9 @@ export const Header: React.FC = () => {
           <Link to="/orders" className="hover:text-black transition-colors whitespace-nowrap">
             {t('header.ordersReturns')}
           </Link>
+          <Link to="/gift-cards" className="hover:text-black transition-colors whitespace-nowrap">
+            {t('header.giftCards')}
+          </Link>
           <Link to="/catalog?sale=true" className="hover:text-black transition-colors whitespace-nowrap">
             {t('header.endOfYearSale')}
           </Link>
@@ -651,6 +654,11 @@ export const Header: React.FC = () => {
                 <li>
                   <Link to="/orders" className="block py-2 hover:text-black">
                     {t('header.ordersTracking')}
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/gift-cards" className="block py-2 hover:text-black">
+                    {t('header.giftCards')}
                   </Link>
                 </li>
                 <li>
