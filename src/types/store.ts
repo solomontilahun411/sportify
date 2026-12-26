@@ -122,7 +122,15 @@ export interface Order {
   customerName: string;
   shippingAddress: Omit<Address, 'id' | 'label'>;
   deliveryMethod: DeliveryMethod;
-  paymentMethod: 'stripe_sandbox' | 'chapa_telebirr' | 'cod';
+  paymentMethod:
+    | 'stripe_sandbox'
+    | 'paypal'
+    | 'chapa'
+    | 'telebirr'
+    | 'cbe_birr'
+    | 'chapa_telebirr'
+    | 'cod';
+  paymentReference?: string;
   paymentStatus: 'Awaiting Provider Verification' | 'Cash on Delivery Pending' | 'Verified';
   status: OrderStatus;
   items: OrderItem[];

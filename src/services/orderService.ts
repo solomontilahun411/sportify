@@ -126,6 +126,26 @@ export const orderService = {
     return apiRequest(`/payments/chapa/verify/${encodeURIComponent(txRef)}/`);
   },
 
+  submitManualPaymentRef(
+    orderNumber: string,
+    provider: 'telebirr' | 'cbe_birr',
+    reference: string
+  ): Promise<{ order_number: string; provider: string; reference: string; payment_status: string }> {
+    return apiRequest('/payments/manual-reference/', {
+      method: 'POST',
+      body: { order_number: orderNumber, provider, reference },
+    });
+  },
+
+  createPayPalSession(
+    orderNumber: string
+  ): Promise<{ order_number: string; payment_status: string; detail: string }> {
+    return apiRequest('/payments/paypal/initialize/', {
+      method: 'POST',
+      body: { order_number: orderNumber },
+    });
+  },
+
   validateCoupon(code: string, subtotal: number) {
     return apiRequest<{
       valid: boolean;

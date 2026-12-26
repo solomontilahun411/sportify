@@ -82,3 +82,21 @@ class ProductVariant(models.Model):
 
     def __str__(self) -> str:
         return f"{self.product.sku} ({self.color_name} / {self.size})"
+
+
+class ProductQuestion(models.Model):
+    product_id = models.CharField(max_length=120, db_index=True)
+    author_name = models.CharField(max_length=100)
+    author_email = models.EmailField(blank=True)
+    question = models.TextField(max_length=500)
+    answer = models.TextField(blank=True, max_length=1000)
+    answered_by = models.CharField(max_length=100, blank=True)
+    is_published = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    answered_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Q<{self.product_id} by {self.author_name}>"

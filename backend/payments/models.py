@@ -4,8 +4,11 @@ from orders.models import Order
 
 class Payment(models.Model):
     PROVIDER_CHOICES = (
-        ("stripe", "Stripe"),
-        ("chapa", "Chapa / Telebirr"),
+        ("chapa", "Chapa (ETB)"),
+        ("telebirr", "Telebirr (ETB)"),
+        ("cbe_birr", "CBE Birr / Bank Transfer (ETB)"),
+        ("stripe", "Stripe / International Card"),
+        ("paypal", "PayPal (International)"),
         ("cod", "Cash on Delivery"),
     )
     STATUS_CHOICES = (

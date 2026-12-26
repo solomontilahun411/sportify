@@ -1,4 +1,5 @@
 import type { StockAlertEntry } from '../utils/adminReportsAndFit';
+import type { ProductQuestion } from '../utils/productQaAndPayments';
 import type {
   GiftCard,
   ReturnRequest,
@@ -287,5 +288,85 @@ export const stockAlertSyncService = {
       },
     });
     return mapApiAlert(data);
+  },
+};
+
+interface ApiProductQuestion {
+  id: number;
+  product_id: string;
+  author_name: string;
+  question: string;
+  answer: string;
+  answered_by: string;
+  is_published: boolean;
+  created_at: string;
+  answered_at: string | null;
+}
+
+function mapApiQuestion(q: ApiProductQuestion): ProductQuestion {
+  return {
+    id: String(q.id),
+    productId: q.product_id,
+    authorName: q.author_name,
+    question: q.question,
+    answer: q.answer || undefined,
+    answeredBy: q.answered_by || undefined,
+    isPublished: q.is_published,
+    createdAt: q.created_at.slice(0, 10),
+    answeredAt: q.answered_at ? q.answered_at.slice(0, 10) : undefined,
+  };
+}
+
+export const questionsSyncService = {
+  async list(productId?: string): Promise<ProductQuestion[] | null> {
+    if (!isApiEnabled()) return null;
+    const qs = productId ? `?product_id=${encodeURIComponent(productId)}` : '';
+    const data = await apiRequest<{ results: ApiProductQuestion[] } | ApiProductQuestion[]>(
+      `/products/questions/${qs}`,
+      { auth: !productId }
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    return list.map(mapApiQuestion);
+  },
+
+  async create(input: {
+    productId: string;
+    authorName: string;
+    authorEmail?: string;
+    question: string;
+  }): Promise<ProductQuestion | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<ApiProductQuestion>('/products/questions/', {
+      method: 'POST',
+      auth: false,
+      body: {
+        product_id: input.productId,
+        author_name: input.authorName,
+        author_email: input.authorEmail ?? '',
+        question: input.question,
+      },
+    });
+    return mapApiQuestion(data);
+  },
+
+  async update(
+    id: string,
+    patch: { answer?: string; isPublished?: boolean }
+  ): Promise<ProductQuestion | null> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return null;
+    const body: Record<string, unknown> = {};
+    if (patch.answer !== undefined) body.answer = patch.answer;
+    if (patch.isPublished !== undefined) body.is_published = patch.isPublished;
+    const data = await apiRequest<ApiProductQuestion>(`/products/questions/${id}/`, {
+      method: 'PATCH',
+      body,
+    });
+    return mapApiQuestion(data);
+  },
+
+  async remove(id: string): Promise<boolean> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return false;
+    await apiRequest(`/products/questions/${id}/`, { method: 'DELETE' });
+    return true;
   },
 };

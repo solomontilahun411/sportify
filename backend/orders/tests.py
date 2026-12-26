@@ -256,3 +256,73 @@ class OrdersAPITests(APITestCase):
         )
         self.assertEqual(res.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
 
+    def test_product_questions_public_masking_and_admin_answer(self):
+        created = self.client.post(
+            "/api/products/questions/",
+            {
+                "product_id": "apex-retro-low",
+                "author_name": "Dawit",
+                "author_email": "dawit@example.com",
+                "question": "Does this shoe run true to size for wide feet?",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("author_email", created.data)
+        qid = created.data["id"]
+
+        self.client.force_authenticate(user=self.user_a)
+        denied = self.client.patch(
+            f"/api/products/questions/{qid}/",
+            {"answer": "Yes it does"},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.admin)
+        answered = self.client.patch(
+            f"/api/products/questions/{qid}/",
+            {"answer": "Runs true to size; go half a size up for extra width."},
+            format="json",
+        )
+        self.assertEqual(answered.status_code, status.HTTP_200_OK)
+        self.assertIn("true to size", answered.data["answer"])
+
+    def test_manual_payment_reference_stays_pending_and_validates(self):
+        order = Order.objects.create(
+            order_number="SP-REF001",
+            user=self.user_a,
+            customer_email=self.user_a.email,
+            customer_name="Alex Mercer",
+            shipping_address={"city": "Addis Ababa"},
+            status="pending_payment",
+            subtotal=Decimal("100.00"),
+            total=Decimal("100.00"),
+        )
+        self.client.force_authenticate(user=self.user_a)
+        bad = self.client.post(
+            "/api/payments/manual-reference/",
+            {"order_number": order.order_number, "provider": "cbe_birr", "reference": "12!"},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, status.HTTP_400_BAD_REQUEST)
+
+        saved = self.client.post(
+            "/api/payments/manual-reference/",
+            {
+                "order_number": order.order_number,
+                "provider": "cbe_birr",
+                "reference": "FT260123ABC99",
+            },
+            format="json",
+        )
+        self.assertEqual(saved.status_code, status.HTTP_200_OK)
+        self.assertEqual(saved.data["payment_status"], "pending")
+
+        paypal = self.client.post(
+            "/api/payments/paypal/initialize/",
+            {"order_number": order.order_number},
+            format="json",
+        )
+        self.assertEqual(paypal.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+

@@ -3,15 +3,18 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
+  Building2,
   CheckCircle2,
   CreditCard,
   FileText,
   Gift,
+  Globe,
   MapPin,
   ShieldAlert,
   Smartphone,
   Tag,
   Truck,
+  Wallet,
 } from 'lucide-react';
 import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { SafeImage } from '../components/SafeImage';
@@ -30,6 +33,10 @@ import {
   getEligibleCoupons,
 } from '../utils/checkoutLogic';
 import { MAX_GIFT_NOTE_LENGTH, sanitizeGiftNote } from '../utils/orderAndCurrency';
+import {
+  getPaymentDisplayLabel,
+  validatePaymentReference,
+} from '../utils/productQaAndPayments';
 import {
   calculateGiftCardRedemption,
   loadGiftCards,
@@ -75,9 +82,10 @@ export const CheckoutPage: React.FC = () => {
   const [saveNewAddress, setSaveNewAddress] = useState(false);
   const [newAddressLabel, setNewAddressLabel] = useState('Home');
 
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'chapa_telebirr' | 'stripe_sandbox'>(
-    'cod'
-  );
+  const [paymentMethod, setPaymentMethod] = useState<
+    'cod' | 'chapa' | 'telebirr' | 'cbe_birr' | 'stripe_sandbox' | 'paypal'
+  >('chapa');
+  const [paymentRefInput, setPaymentRefInput] = useState('');
   const [giftWrap, setGiftWrap] = useState(false);
   const [giftNote, setGiftNote] = useState('');
   const [promoCode, setPromoCode] = useState('');
@@ -162,9 +170,15 @@ export const CheckoutPage: React.FC = () => {
             <p className="mt-2 text-sm text-[#555555] leading-relaxed">
               {confirmedOrder.paymentMethod === 'cod'
                 ? `Thank you, ${confirmedOrder.customerName}. Your Cash on Delivery order is scheduled for preparation.`
-                : confirmedOrder.paymentMethod === 'chapa_telebirr'
-                  ? `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured yet — once CHAPA_SECRET_KEY and CHAPA_WEBHOOK_SECRET are configured on the backend, Telebirr/Chapa payments are verified automatically.`
-                  : `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured — connect your live Stripe backend endpoint to complete card confirmation.`}
+                : confirmedOrder.paymentMethod === 'telebirr' ||
+                    confirmedOrder.paymentMethod === 'cbe_birr'
+                  ? `Your order draft ${confirmedOrder.id} (${getPaymentDisplayLabel(confirmedOrder.paymentMethod)}) has been recorded as Pending Verification${confirmedOrder.paymentReference ? ` with reference ${confirmedOrder.paymentReference}` : ''}. An admin will verify the transfer before dispatch.`
+                  : confirmedOrder.paymentMethod === 'chapa' ||
+                      confirmedOrder.paymentMethod === 'chapa_telebirr'
+                    ? `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured yet — once CHAPA_SECRET_KEY and CHAPA_WEBHOOK_SECRET are configured on the backend, Chapa payments verify automatically.`
+                    : confirmedOrder.paymentMethod === 'paypal'
+                      ? `Your order draft ${confirmedOrder.id} has been recorded for PayPal (International). Configure PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET on the backend to enable live PayPal capture.`
+                      : `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured — connect your live Stripe backend endpoint to complete card confirmation.`}
             </p>
 
             <div className="mt-6 grid grid-cols-1 gap-4 border-t border-b border-[#E5E5E5] py-5 text-sm sm:grid-cols-3 tabular-nums">
@@ -290,6 +304,11 @@ export const CheckoutPage: React.FC = () => {
       setFormError('Please complete all required customer and shipping address fields.');
       return;
     }
+    const refCheck = validatePaymentReference(paymentMethod, paymentRefInput);
+    if (!refCheck.ok) {
+      setFormError(refCheck.error);
+      return;
+    }
     setFormError('');
     setSubmitting(true);
 
@@ -309,6 +328,7 @@ export const CheckoutPage: React.FC = () => {
         },
         deliveryMethod,
         paymentMethod,
+        paymentReference: refCheck.clean || undefined,
         paymentStatus:
           paymentMethod === 'cod'
             ? 'Cash on Delivery Pending'
@@ -366,7 +386,7 @@ export const CheckoutPage: React.FC = () => {
         setEarnedPoints(pointsPreview);
       }
 
-      if (paymentMethod === 'chapa_telebirr' && isApiEnabled()) {
+      if (paymentMethod === 'chapa' && isApiEnabled()) {
         try {
           const session = await orderService.createChapaSession(
             order.id,
@@ -378,12 +398,32 @@ export const CheckoutPage: React.FC = () => {
             return;
           }
           addToast(
-            'Order saved — configure CHAPA_SECRET_KEY on backend to capture live Telebirr/Chapa payment.',
+            'Order saved — configure CHAPA_SECRET_KEY on backend to capture live Chapa payment.',
             'info'
           );
         } catch {
           addToast(
-            'Order saved — configure CHAPA_SECRET_KEY on backend to capture live Telebirr/Chapa payment.',
+            'Order saved — configure CHAPA_SECRET_KEY on backend to capture live Chapa payment.',
+            'info'
+          );
+        }
+      } else if (
+        (paymentMethod === 'telebirr' || paymentMethod === 'cbe_birr') &&
+        isApiEnabled() &&
+        user &&
+        refCheck.clean
+      ) {
+        try {
+          await orderService.submitManualPaymentRef(order.id, paymentMethod, refCheck.clean);
+        } catch {
+          // Order stays pending verification locally.
+        }
+      } else if (paymentMethod === 'paypal' && isApiEnabled()) {
+        try {
+          await orderService.createPayPalSession(order.id);
+        } catch {
+          addToast(
+            'Order saved — configure PAYPAL_CLIENT_ID and PAYPAL_CLIENT_SECRET on backend for live PayPal capture.',
             'info'
           );
         }
@@ -715,99 +755,227 @@ export const CheckoutPage: React.FC = () => {
             ))}
           </section>
 
-          {/* Payment Method */}
-          <section className="border-t border-[#E5E5E5] pt-7 space-y-3">
+          {/* Payment Method — Ethiopian & International Rails */}
+          <section className="border-t border-[#E5E5E5] pt-7 space-y-5">
             <h2 className="font-display text-2xl font-bold uppercase text-black">
               {t('checkout.stepPayment')}
             </h2>
 
-            <label
-              className={`flex items-start gap-3 border p-4 cursor-pointer ${
-                paymentMethod === 'cod' ? 'border-black bg-[#F5F5F5]' : 'border-[#D4D4D4]'
-              }`}
-            >
-              <input
-                type="radio"
-                name="payment"
-                checked={paymentMethod === 'cod'}
-                onChange={() => setPaymentMethod('cod')}
-                className="mt-1 accent-black"
-              />
-              <div>
-                <p className="flex items-center gap-2 text-sm font-semibold text-black">
-                  <Truck className="h-4 w-4" /> {t('checkout.codLabel')}
-                </p>
-                <p className="mt-0.5 text-xs text-[#666666]">
-                  Pay directly in cash or mobile transfer upon receiving your package. Free delivery
-                  on orders over {formatPrice(100, { compact: true })}.
-                </p>
-              </div>
-            </label>
+            {/* Group 1: Ethiopia (ETB) */}
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#467867]">
+                {t('checkout.groupEthiopia')}
+              </p>
 
-            <label
-              className={`flex items-start gap-3 border p-4 cursor-pointer ${
-                paymentMethod === 'chapa_telebirr'
-                  ? 'border-black bg-[#F5F5F5]'
-                  : 'border-[#D4D4D4]'
-              }`}
-            >
-              <input
-                type="radio"
-                name="payment"
-                checked={paymentMethod === 'chapa_telebirr'}
-                onChange={() => setPaymentMethod('chapa_telebirr')}
-                className="mt-1 accent-black"
-              />
-              <div>
-                <p className="flex items-center gap-2 text-sm font-semibold text-black">
-                  <Smartphone className="h-4 w-4 text-[#467867]" /> {t('checkout.chapaLabel')}
-                </p>
-                <p className="mt-0.5 text-xs text-[#666666]">{t('checkout.chapaSub')}</p>
-              </div>
-            </label>
+              <label
+                className={`flex items-start gap-3 border p-4 cursor-pointer transition-colors ${
+                  paymentMethod === 'chapa' ? 'border-black bg-[#F5F5F5]' : 'border-[#D4D4D4] hover:border-black'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === 'chapa'}
+                  onChange={() => setPaymentMethod('chapa')}
+                  className="mt-1 accent-black"
+                />
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-black">
+                    <Wallet className="h-4 w-4 text-[#467867]" /> {t('checkout.chapaLabel')}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#666666]">{t('checkout.chapaSub')}</p>
+                </div>
+              </label>
 
-            {paymentMethod === 'chapa_telebirr' && (
-              <div className="flex items-start gap-2.5 border border-[#467867] bg-[#F5F9F7] p-3.5 text-xs text-[#2E4E43]">
-                <ShieldAlert className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
-                <p>{t('checkout.chapaNotice')}</p>
-              </div>
-            )}
+              {paymentMethod === 'chapa' && (
+                <div className="flex items-start gap-2.5 border border-[#467867] bg-[#F5F9F7] p-3.5 text-xs text-[#2E4E43]">
+                  <ShieldAlert className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
+                  <p>{t('checkout.chapaNotice')}</p>
+                </div>
+              )}
 
-            <label
-              className={`flex items-start gap-3 border p-4 cursor-pointer ${
-                paymentMethod === 'stripe_sandbox'
-                  ? 'border-black bg-[#F5F5F5]'
-                  : 'border-[#D4D4D4]'
-              }`}
-            >
-              <input
-                type="radio"
-                name="payment"
-                checked={paymentMethod === 'stripe_sandbox'}
-                onChange={() => setPaymentMethod('stripe_sandbox')}
-                className="mt-1 accent-black"
-              />
-              <div>
-                <p className="flex items-center gap-2 text-sm font-semibold text-black">
-                  <CreditCard className="h-4 w-4" /> {t('checkout.cardLabel')}
-                </p>
-                <p className="mt-0.5 text-xs text-[#666666]">
-                  Saves your order as <strong>Pending Payment</strong> awaiting verified Stripe
-                  Checkout confirmation from your backend API. No real card is charged here.
-                </p>
-              </div>
-            </label>
+              <label
+                className={`flex items-start gap-3 border p-4 cursor-pointer transition-colors ${
+                  paymentMethod === 'telebirr' ? 'border-black bg-[#F5F5F5]' : 'border-[#D4D4D4] hover:border-black'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === 'telebirr'}
+                  onChange={() => setPaymentMethod('telebirr')}
+                  className="mt-1 accent-black"
+                />
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-black">
+                    <Smartphone className="h-4 w-4 text-[#467867]" /> {t('checkout.telebirrLabel')}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#666666]">{t('checkout.telebirrSub')}</p>
+                </div>
+              </label>
 
-            {paymentMethod === 'stripe_sandbox' && (
-              <div className="flex items-start gap-2.5 border border-[#D4D4D4] bg-white p-3.5 text-xs text-[#444444]">
-                <ShieldAlert className="h-4 w-4 text-black shrink-0 mt-0.5" />
-                <p>
-                  To protect customers, real payments are never simulated as paid without verified
-                  payment-provider webhooks. Connect Stripe in your Django backend phase to activate
-                  live card capture.
-                </p>
-              </div>
-            )}
+              {paymentMethod === 'telebirr' && (
+                <div className="border border-[#467867] bg-[#F5F9F7] p-3.5 space-y-2.5 text-xs text-[#2E4E43]">
+                  <div className="flex items-start gap-2.5">
+                    <ShieldAlert className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
+                    <p>{t('checkout.telebirrNotice')}</p>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="telebirr-ref-input"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-black mb-1"
+                    >
+                      {t('checkout.refLabel')}
+                    </label>
+                    <input
+                      id="telebirr-ref-input"
+                      type="text"
+                      value={paymentRefInput}
+                      onChange={(e) => setPaymentRefInput(e.target.value)}
+                      placeholder={t('checkout.refPlaceholder')}
+                      className="h-9 w-full border border-[#D4D4D4] bg-white px-3 text-xs font-mono uppercase text-black outline-none focus:border-black"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <label
+                className={`flex items-start gap-3 border p-4 cursor-pointer transition-colors ${
+                  paymentMethod === 'cbe_birr' ? 'border-black bg-[#F5F5F5]' : 'border-[#D4D4D4] hover:border-black'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === 'cbe_birr'}
+                  onChange={() => setPaymentMethod('cbe_birr')}
+                  className="mt-1 accent-black"
+                />
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-black">
+                    <Building2 className="h-4 w-4 text-[#467867]" /> {t('checkout.cbeLabel')}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#666666]">{t('checkout.cbeSub')}</p>
+                </div>
+              </label>
+
+              {paymentMethod === 'cbe_birr' && (
+                <div className="border border-[#467867] bg-[#F5F9F7] p-3.5 space-y-2.5 text-xs text-[#2E4E43]">
+                  <div className="flex items-start gap-2.5">
+                    <ShieldAlert className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
+                    <p>{t('checkout.cbeNotice')}</p>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="cbe-ref-input"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-black mb-1"
+                    >
+                      {t('checkout.refLabel')}
+                    </label>
+                    <input
+                      id="cbe-ref-input"
+                      type="text"
+                      value={paymentRefInput}
+                      onChange={(e) => setPaymentRefInput(e.target.value)}
+                      placeholder={t('checkout.refPlaceholder')}
+                      className="h-9 w-full border border-[#D4D4D4] bg-white px-3 text-xs font-mono uppercase text-black outline-none focus:border-black"
+                    />
+                  </div>
+                </div>
+              )}
+
+              <label
+                className={`flex items-start gap-3 border p-4 cursor-pointer transition-colors ${
+                  paymentMethod === 'cod' ? 'border-black bg-[#F5F5F5]' : 'border-[#D4D4D4] hover:border-black'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === 'cod'}
+                  onChange={() => setPaymentMethod('cod')}
+                  className="mt-1 accent-black"
+                />
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-black">
+                    <Truck className="h-4 w-4" /> {t('checkout.codLabel')}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#666666]">
+                    Pay directly in cash or mobile transfer upon receiving your package. Free delivery
+                    on orders over {formatPrice(100, { compact: true })}.
+                  </p>
+                </div>
+              </label>
+            </div>
+
+            {/* Group 2: International (USD / EUR) */}
+            <div className="space-y-2.5 pt-2 border-t border-[#EFEFEF]">
+              <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-black">
+                <Globe className="h-3.5 w-3.5" /> {t('checkout.groupInternational')}
+              </p>
+
+              <label
+                className={`flex items-start gap-3 border p-4 cursor-pointer transition-colors ${
+                  paymentMethod === 'stripe_sandbox'
+                    ? 'border-black bg-[#F5F5F5]'
+                    : 'border-[#D4D4D4] hover:border-black'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === 'stripe_sandbox'}
+                  onChange={() => setPaymentMethod('stripe_sandbox')}
+                  className="mt-1 accent-black"
+                />
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-black">
+                    <CreditCard className="h-4 w-4" /> {t('checkout.cardLabel')}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#666666]">{t('checkout.cardSub')}</p>
+                </div>
+              </label>
+
+              {paymentMethod === 'stripe_sandbox' && (
+                <div className="flex items-start gap-2.5 border border-[#D4D4D4] bg-white p-3.5 text-xs text-[#444444]">
+                  <ShieldAlert className="h-4 w-4 text-black shrink-0 mt-0.5" />
+                  <p>
+                    To protect customers, real payments are never simulated as paid without verified
+                    payment-provider webhooks. Connect Stripe keys in your Django backend to activate
+                    live Visa, Mastercard, and Apple Pay capture.
+                  </p>
+                </div>
+              )}
+
+              <label
+                className={`flex items-start gap-3 border p-4 cursor-pointer transition-colors ${
+                  paymentMethod === 'paypal'
+                    ? 'border-black bg-[#F5F5F5]'
+                    : 'border-[#D4D4D4] hover:border-black'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="payment"
+                  checked={paymentMethod === 'paypal'}
+                  onChange={() => setPaymentMethod('paypal')}
+                  className="mt-1 accent-black"
+                />
+                <div>
+                  <p className="flex items-center gap-2 text-sm font-semibold text-black">
+                    <Globe className="h-4 w-4" /> {t('checkout.paypalLabel')}
+                  </p>
+                  <p className="mt-0.5 text-xs text-[#666666]">{t('checkout.paypalSub')}</p>
+                </div>
+              </label>
+
+              {paymentMethod === 'paypal' && (
+                <div className="flex items-start gap-2.5 border border-[#D4D4D4] bg-white p-3.5 text-xs text-[#444444]">
+                  <ShieldAlert className="h-4 w-4 text-black shrink-0 mt-0.5" />
+                  <p>{t('checkout.paypalNotice')}</p>
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Gift Wrap & Gift Note */}
@@ -1051,9 +1219,15 @@ export const CheckoutPage: React.FC = () => {
                 ? t('checkout.placingOrder')
                 : paymentMethod === 'cod'
                   ? t('checkout.placeCod')
-                  : paymentMethod === 'chapa_telebirr'
+                  : paymentMethod === 'chapa'
                     ? t('checkout.placeChapa')
-                    : t('checkout.placePending')}
+                    : paymentMethod === 'telebirr'
+                      ? t('checkout.placeTelebirr')
+                      : paymentMethod === 'cbe_birr'
+                        ? t('checkout.placeCbe')
+                        : paymentMethod === 'paypal'
+                          ? t('checkout.placePaypal')
+                          : t('checkout.placePending')}
             </span>
             <ArrowRight className="h-4 w-4" />
           </button>

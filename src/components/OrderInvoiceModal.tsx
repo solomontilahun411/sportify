@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import type { Order } from '../types/store';
+import { getPaymentDisplayLabel } from '../utils/productQaAndPayments';
 
 interface OrderInvoiceModalProps {
   order: Order | null;
@@ -15,9 +16,13 @@ const DELIVERY_LABELS: Record<Order['deliveryMethod'], string> = {
 };
 
 const PAYMENT_LABELS: Record<Order['paymentMethod'], string> = {
-  stripe_sandbox: 'Card Payment (Stripe)',
-  chapa_telebirr: 'Telebirr / Chapa (ETB)',
-  cod: 'Cash on Delivery',
+  stripe_sandbox: getPaymentDisplayLabel('stripe_sandbox'),
+  paypal: getPaymentDisplayLabel('paypal'),
+  chapa: getPaymentDisplayLabel('chapa'),
+  telebirr: getPaymentDisplayLabel('telebirr'),
+  cbe_birr: getPaymentDisplayLabel('cbe_birr'),
+  chapa_telebirr: getPaymentDisplayLabel('chapa_telebirr'),
+  cod: getPaymentDisplayLabel('cod'),
 };
 
 export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({ order, onClose }) => {
@@ -135,6 +140,11 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({ order, onC
               <p className="font-bold uppercase tracking-wider text-[#666666] mb-1.5">Payment</p>
               <p className="font-semibold text-black">{PAYMENT_LABELS[order.paymentMethod]}</p>
               <p className="mt-1 text-[#444444]">{order.paymentStatus}</p>
+              {order.paymentReference && (
+                <p className="mt-1 text-[#444444] font-mono text-[11px]">
+                  Ref: <span className="font-semibold text-black">{order.paymentReference}</span>
+                </p>
+              )}
               {order.couponCode && (
                 <p className="mt-1 text-[#444444]">
                   Promo Applied: <span className="font-semibold text-black">{order.couponCode}</span>

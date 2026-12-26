@@ -17,6 +17,7 @@ import {
 import { BackInStockAlertCard } from '../components/BackInStockAlertCard';
 import { ImageLightboxModal } from '../components/ImageLightboxModal';
 import { ProductCard } from '../components/ProductCard';
+import { ProductQASection } from '../components/ProductQASection';
 import { ProductReviewsSection } from '../components/ProductReviewsSection';
 import { RecentlyViewedStrip } from '../components/RecentlyViewedStrip';
 import { SafeImage } from '../components/SafeImage';
@@ -611,6 +612,14 @@ export const ProductDetailPage: React.FC = () => {
         reviews={productReviews}
         defaultAuthorName={user ? `${user.firstName} ${user.lastName}` : ''}
         onSubmitReview={handleReviewSubmit}
+      />
+
+      {/* Product Q&A */}
+      <ProductQASection
+        productId={product.slug}
+        productName={product.name}
+        defaultName={user ? `${user.firstName} ${user.lastName}` : ''}
+        defaultEmail={user?.email ?? ''}
       />
 
       {/* Related Products */}

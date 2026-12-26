@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Clock,
@@ -10,6 +12,7 @@ import {
   RefreshCcw,
   Search,
   Truck,
+  X,
 } from 'lucide-react';
 import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { ReturnExchangeModal } from '../components/ReturnExchangeModal';
@@ -18,6 +21,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
+import { isApiEnabled } from '../services/api';
+import { orderService } from '../services/orderService';
 import type { Order } from '../types/store';
 import { getOrderTrackingState } from '../utils/orderAndCurrency';
 import {
@@ -32,11 +37,82 @@ export const OrdersPage: React.FC = () => {
   const { user } = useAuth();
   const { formatPrice } = useCurrency();
   const { t } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [lookupId, setLookupId] = useState('');
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [returnOrder, setReturnOrder] = useState<Order | null>(null);
   const [returnRequests, setReturnRequests] = useState<ReturnRequest[]>(() => loadReturnRequests());
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [chapaVerifyState, setChapaVerifyState] = useState<{
+    txRef: string;
+    status: 'checking' | 'verified' | 'pending' | 'failed';
+    orderNumber?: string;
+    message?: string;
+  } | null>(null);
+
+  const txRefParam =
+    searchParams.get('tx_ref') ||
+    searchParams.get('chapa_tx_ref') ||
+    searchParams.get('trx_ref') ||
+    '';
+
+  const runChapaVerify = useCallback(
+    async (txRef: string) => {
+      setChapaVerifyState({ txRef, status: 'checking' });
+      if (!isApiEnabled() || !user) {
+        setChapaVerifyState({
+          txRef,
+          status: 'pending',
+          message:
+            'Sign in with the connected Django API to confirm payment status against Chapa servers.',
+        });
+        return;
+      }
+      try {
+        const res = await orderService.verifyChapaPayment(txRef);
+        if (res.verified) {
+          setChapaVerifyState({
+            txRef,
+            status: 'verified',
+            orderNumber: res.order_number,
+            message: `Order ${res.order_number} confirmed in ${res.currency}.`,
+          });
+        } else {
+          setChapaVerifyState({
+            txRef,
+            status: 'pending',
+            orderNumber: res.order_number,
+            message: `Reference ${txRef} is still awaiting provider confirmation.`,
+          });
+        }
+      } catch {
+        setChapaVerifyState({
+          txRef,
+          status: 'failed',
+          message:
+            'Unable to verify reference right now. Ensure CHAPA_SECRET_KEY is configured on the backend and retry.',
+        });
+      }
+    },
+    [user]
+  );
+
+  useEffect(() => {
+    const cleanRef = txRefParam.trim();
+    if (!cleanRef) return;
+    void runChapaVerify(cleanRef);
+  }, [txRefParam, runChapaVerify]);
+
+  const dismissVerifyBanner = () => {
+    setChapaVerifyState(null);
+    if (txRefParam) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('tx_ref');
+      next.delete('chapa_tx_ref');
+      next.delete('trx_ref');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const matchingOrders = lookupId.trim()
     ? orders.filter(
@@ -111,6 +187,65 @@ export const OrdersPage: React.FC = () => {
             />
           </div>
         </div>
+
+        {chapaVerifyState && (
+          <div
+            role="status"
+            className={`mt-6 flex flex-wrap items-start justify-between gap-4 border p-4 sm:p-5 text-sm ${
+              chapaVerifyState.status === 'verified'
+                ? 'border-[#467867] bg-[#F5F9F7] text-[#1D3B31]'
+                : chapaVerifyState.status === 'failed'
+                  ? 'border-red-300 bg-red-50 text-red-900'
+                  : 'border-[#D4D4D4] bg-[#FAFAFA] text-black'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              {chapaVerifyState.status === 'verified' ? (
+                <CheckCircle2 className="h-5 w-5 text-[#467867] shrink-0 mt-0.5" />
+              ) : chapaVerifyState.status === 'failed' ? (
+                <AlertCircle className="h-5 w-5 text-red-600 shrink-0 mt-0.5" />
+              ) : (
+                <Clock className="h-5 w-5 text-[#666666] shrink-0 mt-0.5" />
+              )}
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider">
+                  {chapaVerifyState.status === 'verified'
+                    ? t('orders.chapaVerifiedTitle')
+                    : chapaVerifyState.status === 'failed'
+                      ? t('orders.chapaFailedTitle')
+                      : chapaVerifyState.status === 'checking'
+                        ? 'Verifying Chapa payment...'
+                        : t('orders.chapaPendingTitle')}
+                </p>
+                <p className="mt-1 text-xs opacity-90">
+                  {chapaVerifyState.message || `Checking reference ${chapaVerifyState.txRef}`}
+                </p>
+                <p className="mt-1 font-mono text-[11px] opacity-75">
+                  tx_ref: {chapaVerifyState.txRef}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {chapaVerifyState.status === 'failed' && (
+                <button
+                  type="button"
+                  onClick={() => void runChapaVerify(chapaVerifyState.txRef)}
+                  className="h-8 border border-current px-3 text-[11px] font-bold uppercase tracking-wider cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={dismissVerifyBanner}
+                aria-label="Dismiss payment verification banner"
+                className="p-1 opacity-70 hover:opacity-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
 
         {matchingOrders.length === 0 ? (
           <div className="py-20 text-center">
