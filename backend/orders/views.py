@@ -1,8 +1,34 @@
+from decimal import Decimal, InvalidOperation
+import re
+import secrets
+from django.db import transaction
 from rest_framework import permissions, serializers, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
+
 from accounts.permissions import IsAdminRole
-from .models import Order, OrderItem
+from config.notifications import (
+    send_gift_card_notification,
+    send_return_status_notification,
+)
+from .models import GiftCard, GiftCardRedemption, Order, OrderItem, ReturnRequest
 from .services import create_order_from_cart
+
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _normalize_code(raw: str) -> str:
+    return "".join(str(raw or "").upper().split())
+
+
+def _generate_gift_card_code() -> str:
+    for _ in range(20):
+        blocks = ["".join(secrets.choice(CODE_ALPHABET) for _ in range(4)) for _ in range(3)]
+        code = f"SPT-{'-'.join(blocks)}"
+        if not GiftCard.objects.filter(code=code).exists():
+            return code
+    return f"SPT-{secrets.token_hex(6).upper()}"
 
 
 class OrderItemSerializer(serializers.ModelSerializer):
@@ -42,3 +68,253 @@ class OrderViewSet(viewsets.ModelViewSet):
             coupon_code=request.data.get("coupon_code", ""),
         )
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+
+class ReturnRequestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ReturnRequest
+        fields = (
+            "id",
+            "rma_code",
+            "order_number",
+            "customer_name",
+            "customer_email",
+            "product_id",
+            "product_name",
+            "product_image",
+            "color",
+            "original_size",
+            "exchange_size",
+            "quantity",
+            "unit_price",
+            "request_type",
+            "reason",
+            "note",
+            "status",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "rma_code", "status", "created_at", "updated_at")
+
+
+class ReturnRequestViewSet(viewsets.ModelViewSet):
+    serializer_class = ReturnRequestSerializer
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.is_staff or getattr(user, "role", "") == "admin":
+            return ReturnRequest.objects.all()
+        return ReturnRequest.objects.filter(user=user)
+
+    def get_permissions(self):
+        if self.action in ("update", "partial_update", "destroy"):
+            return [IsAdminRole()]
+        return [permissions.IsAuthenticated()]
+
+    def create(self, request, *args, **kwargs):
+        data = request.data
+        order_number = str(data.get("order_number", "")).strip()
+        product_id = str(data.get("product_id", "")).strip()
+        original_size = str(data.get("original_size", "")).strip()
+        req_type = str(data.get("request_type", "return")).strip()
+        exchange_size = str(data.get("exchange_size", "")).strip()
+        reason = str(data.get("reason", "")).strip()
+
+        if req_type not in ("return", "exchange"):
+            return Response({"detail": "Invalid request_type."}, status=status.HTTP_400_BAD_REQUEST)
+        if not order_number or not product_id or not reason:
+            return Response({"detail": "Missing required return details."}, status=status.HTTP_400_BAD_REQUEST)
+        if req_type == "exchange" and not exchange_size:
+            return Response({"detail": "Replacement size is required for exchanges."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+        is_admin = bool(user.is_staff or getattr(user, "role", "") == "admin")
+        order = Order.objects.filter(order_number=order_number).first()
+        if order and not is_admin and order.user_id != user.id:
+            return Response({"detail": "Order does not belong to your account."}, status=status.HTTP_403_FORBIDDEN)
+        if order and order.status == "cancelled":
+            return Response({"detail": "Cancelled orders are not eligible for returns."}, status=status.HTTP_400_BAD_REQUEST)
+
+        duplicate = ReturnRequest.objects.filter(
+            order_number=order_number,
+            product_id=product_id,
+            original_size=original_size,
+        ).exclude(status__in=["Rejected", "Completed"]).exists()
+        if duplicate:
+            return Response({"detail": "An open return or exchange already exists for this item."}, status=status.HTTP_409_CONFLICT)
+
+        try:
+            quantity = max(1, int(data.get("quantity", 1)))
+            unit_price = max(Decimal("0.00"), Decimal(str(data.get("unit_price", "0"))))
+        except (TypeError, ValueError, InvalidOperation):
+            return Response({"detail": "Invalid quantity or unit_price."}, status=status.HTTP_400_BAD_REQUEST)
+
+        rma_code = f"RMA-{secrets.randbelow(90000) + 10000}"
+        while ReturnRequest.objects.filter(rma_code=rma_code).exists():
+            rma_code = f"RMA-{secrets.randbelow(90000) + 10000}"
+
+        image_url = str(data.get("product_image", "")).strip()
+        if image_url and not image_url.startswith(("https://", "http://")):
+            image_url = ""
+
+        obj = ReturnRequest.objects.create(
+            rma_code=rma_code,
+            order=order,
+            order_number=order_number,
+            user=user,
+            customer_name=str(data.get("customer_name") or f"{user.first_name} {user.last_name}".strip() or user.email)[:120],
+            customer_email=str(data.get("customer_email") or user.email).strip().lower(),
+            product_id=product_id[:64],
+            product_name=str(data.get("product_name", "Item"))[:160],
+            product_image=image_url[:500],
+            color=str(data.get("color", ""))[:80],
+            original_size=original_size[:40],
+            exchange_size=exchange_size[:40] if req_type == "exchange" else "",
+            quantity=quantity,
+            unit_price=unit_price,
+            request_type=req_type,
+            reason=reason[:160],
+            note=str(data.get("note", ""))[:300],
+            status="Requested",
+        )
+        send_return_status_notification(obj)
+        return Response(ReturnRequestSerializer(obj).data, status=status.HTTP_201_CREATED)
+
+    def partial_update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        next_status = str(request.data.get("status", "")).strip()
+        valid_statuses = {choice[0] for choice in ReturnRequest.STATUS_CHOICES}
+        if next_status not in valid_statuses:
+            return Response({"detail": "Invalid return status."}, status=status.HTTP_400_BAD_REQUEST)
+        instance.status = next_status
+        instance.save(update_fields=["status", "updated_at"])
+        send_return_status_notification(instance)
+        return Response(ReturnRequestSerializer(instance).data, status=status.HTTP_200_OK)
+
+
+class GiftCardRedemptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GiftCardRedemption
+        fields = ("order_number", "amount", "created_at")
+
+
+class GiftCardSerializer(serializers.ModelSerializer):
+    redemptions = GiftCardRedemptionSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = GiftCard
+        fields = (
+            "id",
+            "code",
+            "initial_amount",
+            "balance",
+            "recipient_name",
+            "recipient_email",
+            "sender_name",
+            "message",
+            "active",
+            "created_at",
+            "redemptions",
+        )
+        read_only_fields = ("id", "balance", "created_at", "redemptions")
+
+
+class GiftCardViewSet(viewsets.ModelViewSet):
+    serializer_class = GiftCardSerializer
+    queryset = GiftCard.objects.prefetch_related("redemptions").all()
+
+    def get_permissions(self):
+        if self.action == "lookup":
+            return [permissions.AllowAny()]
+        if self.action in ("create", "redeem"):
+            return [permissions.IsAuthenticated()]
+        return [IsAdminRole()]
+
+    def create(self, request, *args, **kwargs):
+        data = request.data
+        try:
+            amount = Decimal(str(data.get("amount", data.get("initial_amount", "0")))).quantize(Decimal("0.01"))
+        except (TypeError, ValueError, InvalidOperation):
+            return Response({"detail": "Invalid gift card amount."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if amount < Decimal("10.00") or amount > Decimal("1000.00"):
+            return Response({"detail": "Amount must be between $10 and $1000."}, status=status.HTTP_400_BAD_REQUEST)
+
+        recipient_name = str(data.get("recipient_name", "")).strip()[:120]
+        recipient_email = str(data.get("recipient_email", "")).strip().lower()
+        if not recipient_name or not EMAIL_RE.match(recipient_email):
+            return Response({"detail": "Valid recipient name and email are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        code = _generate_gift_card_code()
+        card = GiftCard.objects.create(
+            code=code,
+            initial_amount=amount,
+            balance=amount,
+            recipient_name=recipient_name,
+            recipient_email=recipient_email,
+            sender_name=str(data.get("sender_name", "A Friend")).strip()[:120] or "A Friend",
+            message=str(data.get("message", "")).strip()[:220],
+            active=True,
+            created_by=request.user,
+        )
+        send_gift_card_notification(card)
+        return Response(GiftCardSerializer(card).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["post"], url_path="lookup")
+    def lookup(self, request):
+        code = _normalize_code(request.data.get("code", ""))
+        if not code:
+            return Response({"detail": "Gift card code is required."}, status=status.HTTP_400_BAD_REQUEST)
+        card = GiftCard.objects.filter(code=code).first()
+        if not card:
+            return Response({"detail": "Gift card not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(
+            {
+                "code": card.code,
+                "initial_amount": str(card.initial_amount),
+                "balance": str(card.balance),
+                "active": card.active,
+            }
+        )
+
+    @action(detail=False, methods=["post"], url_path="redeem")
+    def redeem(self, request):
+        code = _normalize_code(request.data.get("code", ""))
+        order_number = str(request.data.get("order_number", "")).strip()[:32]
+        try:
+            requested = Decimal(str(request.data.get("amount", "0"))).quantize(Decimal("0.01"))
+        except (TypeError, ValueError, InvalidOperation):
+            return Response({"detail": "Invalid redemption amount."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not code or not order_number or requested <= Decimal("0.00"):
+            return Response({"detail": "Provide code, order_number, and positive amount."}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            card = GiftCard.objects.select_for_update().filter(code=code).first()
+            if not card:
+                return Response({"detail": "Gift card not found."}, status=status.HTTP_404_NOT_FOUND)
+            if not card.active or card.balance <= Decimal("0.00"):
+                return Response({"detail": "Gift card cannot be redeemed."}, status=status.HTTP_400_BAD_REQUEST)
+            applied = min(card.balance, requested)
+            card.balance = (card.balance - applied).quantize(Decimal("0.01"))
+            card.save(update_fields=["balance"])
+            GiftCardRedemption.objects.create(
+                gift_card=card,
+                order_number=order_number,
+                amount=applied,
+            )
+
+        return Response(
+            {
+                "code": card.code,
+                "applied_amount": str(applied),
+                "remaining_balance": str(card.balance),
+            }
+        )
+
+    @action(detail=True, methods=["post"], url_path="toggle")
+    def toggle(self, request, pk=None):
+        card = self.get_object()
+        card.active = not card.active
+        card.save(update_fields=["active"])
+        return Response(GiftCardSerializer(card).data, status=status.HTTP_200_OK)

@@ -8,6 +8,7 @@ import {
   loadStockAlerts,
   saveStockAlerts,
 } from '../utils/adminReportsAndFit';
+import { stockAlertSyncService } from '../services/syncServices';
 
 interface BackInStockAlertCardProps {
   product: Product;
@@ -51,6 +52,17 @@ export const BackInStockAlertCard: React.FC<BackInStockAlertCardProps> = ({
       return;
     }
     saveStockAlerts(res.entries);
+    void stockAlertSyncService
+      .subscribe({
+        productId: product.id,
+        productName: product.name,
+        productSku: product.sku,
+        size: selectedSize,
+        email,
+      })
+      .catch(() => {
+        // local copy retained cleanly when offline or API unreachable
+      });
     setFeedback({ ok: true, message: t('stockAlert.subscribed') });
     addToast(`${product.name} (${selectedSize}) — ${t('stockAlert.subscribed')}`, 'success');
     setEmail('');

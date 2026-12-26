@@ -40,4 +40,7 @@ def create_order_from_cart(*, user, shipping_address: dict, delivery_method: str
         )
 
     cart.items.all().delete()
+    from config.notifications import send_order_confirmation_notification
+
+    send_order_confirmation_notification(order)
     return order

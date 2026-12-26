@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, Gift, Plus, Power } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useStore } from '../../context/StoreContext';
+import { giftCardSyncService } from '../../services/syncServices';
 import { downloadCsvFile } from '../../utils/adminReportsAndFit';
 import {
   buildGiftCardsCsv,
@@ -23,6 +24,23 @@ export const GiftCardsTab: React.FC = () => {
   const [recipientEmail, setRecipientEmail] = useState('');
   const [amount, setAmount] = useState('50');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void giftCardSyncService
+      .list()
+      .then((remote) => {
+        if (!active || !remote) return;
+        setCards(remote);
+        saveGiftCards(remote);
+      })
+      .catch(() => {
+        // retain local cache when offline or unauthenticated
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const syncCards = (next: GiftCard[]) => {
     setCards(next);
@@ -48,6 +66,23 @@ export const GiftCardsTab: React.FC = () => {
     }
     setError('');
     syncCards(res.cards);
+    void giftCardSyncService
+      .create({
+        amount: Number(amount),
+        recipientName,
+        recipientEmail,
+        senderName: 'SPORTIFY Admin',
+        message: 'Complimentary store credit issued by SPORTIFY.',
+      })
+      .then((remoteCard) => {
+        if (!remoteCard) return;
+        setCards((prev) => {
+          const next = [remoteCard, ...prev.filter((c) => c.id !== res.added!.id)];
+          saveGiftCards(next);
+          return next;
+        });
+      })
+      .catch(() => {});
     setRecipientName('');
     setRecipientEmail('');
     setAmount('50');
@@ -57,6 +92,7 @@ export const GiftCardsTab: React.FC = () => {
   const handleToggle = (id: string) => {
     const next = toggleGiftCardActive(cards, id);
     syncCards(next);
+    void giftCardSyncService.toggle(id).catch(() => {});
     addToast('Gift card status updated', 'info');
   };
 

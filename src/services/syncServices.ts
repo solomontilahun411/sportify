@@ -1,0 +1,291 @@
+import type { StockAlertEntry } from '../utils/adminReportsAndFit';
+import type {
+  GiftCard,
+  ReturnRequest,
+  ReturnRequestStatus,
+  ReturnRequestType,
+} from '../utils/returnsAndGiftCards';
+import { apiRequest, isApiEnabled } from './api';
+
+export { isAllowedChapaCheckoutUrl } from '../utils/paymentGuards';
+
+interface ApiReturnRequest {
+  id: number;
+  rma_code: string;
+  order_number: string;
+  customer_name: string;
+  customer_email: string;
+  product_id: string;
+  product_name: string;
+  product_image: string;
+  color: string;
+  original_size: string;
+  exchange_size: string;
+  quantity: number;
+  unit_price: string;
+  request_type: ReturnRequestType;
+  reason: string;
+  note: string;
+  status: ReturnRequestStatus;
+  created_at: string;
+  updated_at: string;
+}
+
+interface ApiGiftCardRedemption {
+  order_number: string;
+  amount: string;
+  created_at: string;
+}
+
+interface ApiGiftCard {
+  id: number;
+  code: string;
+  initial_amount: string;
+  balance: string;
+  recipient_name: string;
+  recipient_email: string;
+  sender_name: string;
+  message: string;
+  active: boolean;
+  created_at: string;
+  redemptions: ApiGiftCardRedemption[];
+}
+
+interface ApiStockAlert {
+  id: number;
+  product_id: string;
+  product_name: string;
+  product_sku: string;
+  size: string;
+  email: string;
+  notified: boolean;
+  created_at: string;
+}
+
+function mapApiReturn(r: ApiReturnRequest): ReturnRequest {
+  return {
+    id: r.rma_code,
+    orderId: r.order_number,
+    customerName: r.customer_name,
+    customerEmail: r.customer_email,
+    productId: r.product_id,
+    productName: r.product_name,
+    productImage: r.product_image,
+    color: r.color,
+    originalSize: r.original_size,
+    exchangeSize: r.exchange_size || undefined,
+    quantity: r.quantity,
+    unitPrice: Number(r.unit_price),
+    type: r.request_type,
+    reason: r.reason,
+    note: r.note || undefined,
+    status: r.status,
+    createdAt: r.created_at.slice(0, 10),
+    updatedAt: r.updated_at.slice(0, 10),
+  };
+}
+
+function mapApiGiftCard(c: ApiGiftCard): GiftCard {
+  return {
+    id: String(c.id),
+    code: c.code,
+    initialAmount: Number(c.initial_amount),
+    balance: Number(c.balance),
+    recipientName: c.recipient_name,
+    recipientEmail: c.recipient_email,
+    senderName: c.sender_name,
+    message: c.message || undefined,
+    active: c.active,
+    createdAt: c.created_at.slice(0, 10),
+    redemptions: (c.redemptions ?? []).map((rd) => ({
+      orderId: rd.order_number,
+      amount: Number(rd.amount),
+      date: rd.created_at.slice(0, 10),
+    })),
+  };
+}
+
+function mapApiAlert(a: ApiStockAlert): StockAlertEntry {
+  return {
+    id: String(a.id),
+    productId: a.product_id,
+    productName: a.product_name,
+    productSku: a.product_sku,
+    size: a.size,
+    email: a.email,
+    createdAt: a.created_at.slice(0, 10),
+  };
+}
+
+export const returnsSyncService = {
+  async list(): Promise<ReturnRequest[] | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<{ results: ApiReturnRequest[] } | ApiReturnRequest[]>(
+      '/orders/returns/'
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    return list.map(mapApiReturn);
+  },
+
+  async create(req: ReturnRequest): Promise<ReturnRequest | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<ApiReturnRequest>('/orders/returns/', {
+      method: 'POST',
+      body: {
+        order_number: req.orderId,
+        customer_name: req.customerName,
+        customer_email: req.customerEmail,
+        product_id: req.productId,
+        product_name: req.productName,
+        product_image: req.productImage,
+        color: req.color,
+        original_size: req.originalSize,
+        exchange_size: req.exchangeSize ?? '',
+        quantity: req.quantity,
+        unit_price: req.unitPrice.toFixed(2),
+        request_type: req.type,
+        reason: req.reason,
+        note: req.note ?? '',
+      },
+    });
+    return mapApiReturn(data);
+  },
+
+  async updateStatusByCode(rmaCode: string, status: ReturnRequestStatus): Promise<boolean> {
+    if (!isApiEnabled()) return false;
+    const data = await apiRequest<{ results: ApiReturnRequest[] } | ApiReturnRequest[]>(
+      '/orders/returns/'
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    const match = list.find((item) => item.rma_code === rmaCode);
+    if (!match) return false;
+    await apiRequest(`/orders/returns/${match.id}/`, {
+      method: 'PATCH',
+      body: { status },
+    });
+    return true;
+  },
+
+  async removeByCode(rmaCode: string): Promise<boolean> {
+    if (!isApiEnabled()) return false;
+    const data = await apiRequest<{ results: ApiReturnRequest[] } | ApiReturnRequest[]>(
+      '/orders/returns/'
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    const match = list.find((item) => item.rma_code === rmaCode);
+    if (!match) return false;
+    await apiRequest(`/orders/returns/${match.id}/`, { method: 'DELETE' });
+    return true;
+  },
+};
+
+export const giftCardSyncService = {
+  async list(): Promise<GiftCard[] | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<{ results: ApiGiftCard[] } | ApiGiftCard[]>(
+      '/orders/gift-cards/'
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    return list.map(mapApiGiftCard);
+  },
+
+  async create(input: {
+    amount: number;
+    recipientName: string;
+    recipientEmail: string;
+    senderName: string;
+    message?: string;
+  }): Promise<GiftCard | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<ApiGiftCard>('/orders/gift-cards/', {
+      method: 'POST',
+      body: {
+        amount: input.amount.toFixed(2),
+        recipient_name: input.recipientName,
+        recipient_email: input.recipientEmail,
+        sender_name: input.senderName,
+        message: input.message ?? '',
+      },
+    });
+    return mapApiGiftCard(data);
+  },
+
+  async lookup(code: string): Promise<{
+    code: string;
+    initialAmount: number;
+    balance: number;
+    active: boolean;
+  } | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<{
+      code: string;
+      initial_amount: string;
+      balance: string;
+      active: boolean;
+    }>('/orders/gift-cards/lookup/', {
+      method: 'POST',
+      auth: false,
+      body: { code },
+    });
+    return {
+      code: data.code,
+      initialAmount: Number(data.initial_amount),
+      balance: Number(data.balance),
+      active: data.active,
+    };
+  },
+
+  async redeem(code: string, orderNumber: string, amount: number): Promise<boolean> {
+    if (!isApiEnabled()) return false;
+    await apiRequest('/orders/gift-cards/redeem/', {
+      method: 'POST',
+      body: {
+        code,
+        order_number: orderNumber,
+        amount: amount.toFixed(2),
+      },
+    });
+    return true;
+  },
+
+  async toggle(id: string): Promise<GiftCard | null> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return null;
+    const data = await apiRequest<ApiGiftCard>(`/orders/gift-cards/${id}/toggle/`, {
+      method: 'POST',
+    });
+    return mapApiGiftCard(data);
+  },
+};
+
+export const stockAlertSyncService = {
+  async list(): Promise<StockAlertEntry[] | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<{ results: ApiStockAlert[] } | ApiStockAlert[]>(
+      '/inventory/stock-alerts/'
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    return list.map(mapApiAlert);
+  },
+
+  async subscribe(input: {
+    productId: string;
+    productName: string;
+    productSku: string;
+    size: string;
+    email: string;
+  }): Promise<StockAlertEntry | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<ApiStockAlert>('/inventory/stock-alerts/', {
+      method: 'POST',
+      auth: false,
+      body: {
+        product_id: input.productId,
+        product_name: input.productName,
+        product_sku: input.productSku,
+        size: input.size,
+        email: input.email,
+      },
+    });
+    return mapApiAlert(data);
+  },
+};

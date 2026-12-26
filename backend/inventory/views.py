@@ -1,13 +1,17 @@
+import re
 from django.db import transaction
-from rest_framework import serializers, status, viewsets
+from django.utils import timezone
+from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from accounts.permissions import IsAdminRole
+from config.notifications import send_back_in_stock_notification
 from products.models import ProductVariant
-from .models import InventoryMovement
+from .models import InventoryMovement, StockAlert
 
 DEFAULT_LOW_STOCK_THRESHOLD = 10
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 
 
 class LowStockSerializer(serializers.ModelSerializer):
@@ -27,6 +31,66 @@ class InventoryMovementSerializer(serializers.ModelSerializer):
     class Meta:
         model = InventoryMovement
         fields = ("id", "variant", "sku", "product_name", "delta", "reason", "note", "created_at")
+
+
+class StockAlertSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StockAlert
+        fields = (
+            "id",
+            "product_id",
+            "product_name",
+            "product_sku",
+            "size",
+            "email",
+            "notified",
+            "notified_at",
+            "created_at",
+        )
+        read_only_fields = ("id", "notified", "notified_at", "created_at")
+
+
+class StockAlertViewSet(viewsets.ModelViewSet):
+    serializer_class = StockAlertSerializer
+    queryset = StockAlert.objects.all()
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [permissions.AllowAny()]
+        return [IsAdminRole()]
+
+    def create(self, request, *args, **kwargs):
+        data = request.data
+        email = str(data.get("email", "")).strip().lower()
+        product_id = str(data.get("product_id", "")).strip()[:64]
+        product_name = str(data.get("product_name", "")).strip()[:160]
+        product_sku = str(data.get("product_sku", "")).strip()[:64]
+        size = str(data.get("size", "One Size")).strip()[:40] or "One Size"
+
+        if not EMAIL_RE.match(email):
+            return Response({"detail": "Please provide a valid email address."}, status=status.HTTP_400_BAD_REQUEST)
+        if not product_id or not product_name:
+            return Response({"detail": "Product details are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        existing = StockAlert.objects.filter(
+            product_id=product_id,
+            size=size,
+            email=email,
+        ).first()
+        if existing:
+            return Response(
+                {"detail": "You are already subscribed for this size."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        alert = StockAlert.objects.create(
+            product_id=product_id,
+            product_name=product_name,
+            product_sku=product_sku or product_id,
+            size=size,
+            email=email,
+        )
+        return Response(StockAlertSerializer(alert).data, status=status.HTTP_201_CREATED)
 
 
 class LowStockViewSet(viewsets.ReadOnlyModelViewSet):
@@ -51,7 +115,7 @@ class InventoryMovementViewSet(viewsets.ReadOnlyModelViewSet):
 @api_view(["POST"])
 @permission_classes([IsAdminRole])
 def adjust_inventory(request):
-    """Atomically adjust or set variant stock and record an InventoryMovement audit entry."""
+    """Atomically adjust or set variant stock, record audit movement, and trigger restock alerts."""
     variant_id = request.data.get("variant_id")
     product_id = request.data.get("product_id")
     raw_delta = request.data.get("delta")
@@ -69,6 +133,7 @@ def adjust_inventory(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    restocked_sku = None
     with transaction.atomic():
         if variant_id is not None:
             variant = ProductVariant.objects.select_for_update().select_related("product").filter(id=variant_id).first()
@@ -116,6 +181,8 @@ def adjust_inventory(request):
             reason="restock" if applied_delta > 0 and reason == "adjustment" else reason,
             note=note,
         )
+        if previous_stock == 0 and next_stock > 0:
+            restocked_sku = target.product.sku
         updated.append(
             {
                 "variant_id": target.id,
@@ -127,4 +194,18 @@ def adjust_inventory(request):
             }
         )
 
-    return Response({"updated": updated, "stock": updated[0]["stock"]}, status=status.HTTP_200_OK)
+    alerts_notified = 0
+    if restocked_sku:
+        pending_alerts = StockAlert.objects.filter(product_sku=restocked_sku, notified=False)
+        for alert in pending_alerts:
+            res = send_back_in_stock_notification(alert)
+            if res.get("email") or res.get("sms"):
+                alert.notified = True
+                alert.notified_at = timezone.now()
+                alert.save(update_fields=["notified", "notified_at"])
+                alerts_notified += 1
+
+    return Response(
+        {"updated": updated, "stock": updated[0]["stock"], "alerts_notified": alerts_notified},
+        status=status.HTTP_200_OK,
+    )

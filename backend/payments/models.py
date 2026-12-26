@@ -5,6 +5,7 @@ from orders.models import Order
 class Payment(models.Model):
     PROVIDER_CHOICES = (
         ("stripe", "Stripe"),
+        ("chapa", "Chapa / Telebirr"),
         ("cod", "Cash on Delivery"),
     )
     STATUS_CHOICES = (

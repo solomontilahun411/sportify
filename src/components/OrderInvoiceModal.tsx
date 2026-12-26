@@ -16,6 +16,7 @@ const DELIVERY_LABELS: Record<Order['deliveryMethod'], string> = {
 
 const PAYMENT_LABELS: Record<Order['paymentMethod'], string> = {
   stripe_sandbox: 'Card Payment (Stripe)',
+  chapa_telebirr: 'Telebirr / Chapa (ETB)',
   cod: 'Cash on Delivery',
 };
 

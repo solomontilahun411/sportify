@@ -137,3 +137,122 @@ class OrdersAPITests(APITestCase):
         self.assertEqual(allowed.status_code, status.HTTP_200_OK)
         order.refresh_from_db()
         self.assertEqual(order.status, "shipped")
+
+    def test_return_request_lifecycle_and_permissions(self):
+        order = Order.objects.create(
+            order_number="SP-RET001",
+            user=self.user_a,
+            customer_email=self.user_a.email,
+            customer_name="Alex Mercer",
+            shipping_address={"city": "Addis Ababa"},
+            status="delivered",
+            subtotal=Decimal("120.00"),
+            total=Decimal("120.00"),
+        )
+        self.client.force_authenticate(user=self.user_a)
+        created = self.client.post(
+            "/api/orders/returns/",
+            {
+                "order_number": order.order_number,
+                "product_id": "p-1",
+                "product_name": "Apex Order Shoe",
+                "original_size": "US 10",
+                "exchange_size": "US 11",
+                "request_type": "exchange",
+                "reason": "Wrong size / fit issue",
+                "unit_price": "120.00",
+                "quantity": 1,
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        rma_id = created.data["id"]
+
+        denied = self.client.patch(
+            f"/api/orders/returns/{rma_id}/",
+            {"status": "Approved"},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.admin)
+        approved = self.client.patch(
+            f"/api/orders/returns/{rma_id}/",
+            {"status": "Approved"},
+            format="json",
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK)
+        self.assertEqual(approved.data["status"], "Approved")
+
+    def test_gift_card_issue_lookup_and_atomic_redeem(self):
+        self.client.force_authenticate(user=self.user_a)
+        issued = self.client.post(
+            "/api/orders/gift-cards/",
+            {
+                "amount": "100.00",
+                "recipient_name": "Hanna",
+                "recipient_email": "hanna@example.com",
+                "sender_name": "Alex",
+            },
+            format="json",
+        )
+        self.assertEqual(issued.status_code, status.HTTP_201_CREATED)
+        code = issued.data["code"]
+
+        self.client.force_authenticate(user=None)
+        lookup = self.client.post("/api/orders/gift-cards/lookup/", {"code": code}, format="json")
+        self.assertEqual(lookup.status_code, status.HTTP_200_OK)
+        self.assertEqual(Decimal(lookup.data["balance"]), Decimal("100.00"))
+        self.assertNotIn("recipient_email", lookup.data)
+
+        self.client.force_authenticate(user=self.user_b)
+        redeemed = self.client.post(
+            "/api/orders/gift-cards/redeem/",
+            {"code": code, "order_number": "SP-GC001", "amount": "40.00"},
+            format="json",
+        )
+        self.assertEqual(redeemed.status_code, status.HTTP_200_OK)
+        self.assertEqual(Decimal(redeemed.data["remaining_balance"]), Decimal("60.00"))
+
+    def test_stock_alert_public_subscribe_and_admin_list(self):
+        res = self.client.post(
+            "/api/inventory/stock-alerts/",
+            {
+                "product_id": "p-out",
+                "product_name": "Velocity Carbon Pro",
+                "product_sku": "SP-VCP-01",
+                "size": "US 9",
+                "email": "runner@example.com",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        dup = self.client.post(
+            "/api/inventory/stock-alerts/",
+            {
+                "product_id": "p-out",
+                "product_name": "Velocity Carbon Pro",
+                "product_sku": "SP-VCP-01",
+                "size": "US 9",
+                "email": "runner@example.com",
+            },
+            format="json",
+        )
+        self.assertEqual(dup.status_code, status.HTTP_409_CONFLICT)
+
+        denied = self.client.get("/api/inventory/stock-alerts/")
+        self.assertEqual(denied.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.admin)
+        allowed = self.client.get("/api/inventory/stock-alerts/")
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        self.assertEqual(allowed.data["count"], 1)
+
+    def test_chapa_webhook_rejects_missing_secret(self):
+        res = self.client.post(
+            "/api/payments/webhook/chapa/",
+            {"tx_ref": "SPT-TEST", "status": "success"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+

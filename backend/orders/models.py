@@ -41,3 +41,82 @@ class OrderItem(models.Model):
     product_name = models.CharField(max_length=140)
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
     quantity = models.PositiveIntegerField()
+
+
+class ReturnRequest(models.Model):
+    TYPE_CHOICES = (
+        ("return", "Return & Refund"),
+        ("exchange", "Size Exchange"),
+    )
+    STATUS_CHOICES = (
+        ("Requested", "Requested"),
+        ("Approved", "Approved"),
+        ("In Transit", "In Transit"),
+        ("Completed", "Completed"),
+        ("Rejected", "Rejected"),
+    )
+
+    rma_code = models.CharField(max_length=24, unique=True)
+    order = models.ForeignKey(Order, on_delete=models.SET_NULL, null=True, blank=True, related_name="return_requests")
+    order_number = models.CharField(max_length=24)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="return_requests")
+    customer_name = models.CharField(max_length=120)
+    customer_email = models.EmailField()
+    product_id = models.CharField(max_length=64)
+    product_name = models.CharField(max_length=160)
+    product_image = models.URLField(max_length=500, blank=True)
+    color = models.CharField(max_length=80, blank=True)
+    original_size = models.CharField(max_length=40)
+    exchange_size = models.CharField(max_length=40, blank=True)
+    quantity = models.PositiveIntegerField(default=1)
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    request_type = models.CharField(max_length=16, choices=TYPE_CHOICES)
+    reason = models.CharField(max_length=160)
+    note = models.CharField(max_length=300, blank=True)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default="Requested")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["order_number"]), models.Index(fields=["status"])]
+
+    def __str__(self) -> str:
+        return f"{self.rma_code} ({self.order_number})"
+
+
+class GiftCard(models.Model):
+    code = models.CharField(max_length=32, unique=True)
+    initial_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    balance = models.DecimalField(max_digits=10, decimal_places=2)
+    recipient_name = models.CharField(max_length=120)
+    recipient_email = models.EmailField()
+    sender_name = models.CharField(max_length=120, default="A Friend")
+    message = models.CharField(max_length=220, blank=True)
+    active = models.BooleanField(default=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="issued_gift_cards",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["code"]), models.Index(fields=["active"])]
+
+    def __str__(self) -> str:
+        return f"{self.code} (${self.balance})"
+
+
+class GiftCardRedemption(models.Model):
+    gift_card = models.ForeignKey(GiftCard, on_delete=models.CASCADE, related_name="redemptions")
+    order_number = models.CharField(max_length=32)
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check, Copy, CreditCard, Gift, Search } from 'lucide-react';
 import { BrandLogo } from '../components/BrandLogo';
@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
+import { isApiEnabled } from '../services/api';
+import { giftCardSyncService } from '../services/syncServices';
 import {
   createGiftCard,
   GIFT_CARD_PRESETS,
@@ -34,6 +36,7 @@ export const GiftCardsPage: React.FC = () => {
   );
   const [message, setMessage] = useState('');
   const [formError, setFormError] = useState('');
+  const [creating, setCreating] = useState(false);
   const [latestCard, setLatestCard] = useState<GiftCard | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
 
@@ -41,6 +44,26 @@ export const GiftCardsPage: React.FC = () => {
   const [balanceQuery, setBalanceQuery] = useState('');
   const [checkedCard, setCheckedCard] = useState<GiftCard | null>(null);
   const [balanceSearched, setBalanceSearched] = useState(false);
+
+  useEffect(() => {
+    if (!isApiEnabled() || user?.role !== 'admin') return;
+    let active = true;
+    giftCardSyncService
+      .list()
+      .then((remote) => {
+        if (!active || !remote) return;
+        setCards((prev) => {
+          const remoteCodes = new Set(remote.map((c) => c.code.toUpperCase()));
+          const merged = [...remote, ...prev.filter((c) => !remoteCodes.has(c.code.toUpperCase()))];
+          saveGiftCards(merged);
+          return merged;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [user?.role]);
 
   const effectiveAmount = customAmount.trim() ? Number(customAmount) : selectedAmount;
 
@@ -76,8 +99,9 @@ export const GiftCardsPage: React.FC = () => {
     }
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creating) return;
     const res = createGiftCard(cards, {
       amount: effectiveAmount,
       recipientName,
@@ -100,20 +124,73 @@ export const GiftCardsPage: React.FC = () => {
     }
 
     setFormError('');
-    setCards(res.cards);
-    saveGiftCards(res.cards);
-    setLatestCard(res.added!);
-    setRecipientName('');
-    setRecipientEmail('');
-    setMessage('');
-    setCustomAmount('');
-    addToast(`Gift card ${res.added!.code} created`, 'success');
+    setCreating(true);
+    try {
+      let issuedCard = res.added!;
+      if (isApiEnabled() && user) {
+        try {
+          const remote = await giftCardSyncService.create({
+            amount: effectiveAmount,
+            recipientName: recipientName.trim(),
+            recipientEmail: recipientEmail.trim(),
+            senderName: senderName.trim(),
+            message: message.trim() || undefined,
+          });
+          if (remote) issuedCard = remote;
+        } catch {
+          // Keep locally created card when backend is offline or unavailable.
+        }
+      }
+
+      const nextCards = [
+        issuedCard,
+        ...cards.filter((c) => c.code.toUpperCase() !== issuedCard.code.toUpperCase()),
+      ];
+      setCards(nextCards);
+      saveGiftCards(nextCards);
+      setLatestCard(issuedCard);
+      setRecipientName('');
+      setRecipientEmail('');
+      setMessage('');
+      setCustomAmount('');
+      addToast(`Gift card ${issuedCard.code} created`, 'success');
+    } finally {
+      setCreating(false);
+    }
   };
 
-  const handleCheckBalance = (e: React.FormEvent) => {
+  const handleCheckBalance = async (e: React.FormEvent) => {
     e.preventDefault();
-    const found = lookupGiftCard(cards, balanceQuery);
-    setCheckedCard(found);
+    const cleanCode = balanceQuery.trim().toUpperCase();
+    if (!cleanCode) return;
+
+    const localMatch = lookupGiftCard(cards, cleanCode);
+    if (isApiEnabled()) {
+      try {
+        const remote = await giftCardSyncService.lookup(cleanCode);
+        if (remote) {
+          setCheckedCard({
+            id: localMatch?.id ?? remote.code,
+            code: remote.code,
+            initialAmount: remote.initialAmount,
+            balance: remote.balance,
+            recipientName: localMatch?.recipientName ?? 'Verified Holder',
+            recipientEmail: localMatch?.recipientEmail ?? '',
+            senderName: localMatch?.senderName ?? '',
+            message: localMatch?.message,
+            active: remote.active,
+            createdAt: localMatch?.createdAt ?? new Date().toISOString().slice(0, 10),
+            redemptions: localMatch?.redemptions ?? [],
+          });
+          setBalanceSearched(true);
+          return;
+        }
+      } catch {
+        // Fall back to local card lookup below.
+      }
+    }
+
+    setCheckedCard(localMatch);
     setBalanceSearched(true);
   };
 
@@ -269,7 +346,8 @@ export const GiftCardsPage: React.FC = () => {
 
           <button
             type="submit"
-            className="inline-flex h-12 w-full sm:w-auto items-center justify-center gap-2 bg-black px-8 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-neutral-800 transition-colors cursor-pointer"
+            disabled={creating}
+            className="inline-flex h-12 w-full sm:w-auto items-center justify-center gap-2 bg-black px-8 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-neutral-800 disabled:opacity-60 transition-colors cursor-pointer"
           >
             <Gift className="h-4 w-4" />
             <span>

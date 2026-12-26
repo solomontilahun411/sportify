@@ -319,7 +319,11 @@ const EN_MESSAGES = {
   'checkout.placingOrder': 'Placing Order...',
   'checkout.placeCod': 'Place Cash on Delivery Order',
   'checkout.placePending': 'Save Order Pending Payment',
+  'checkout.placeChapa': 'Continue with Telebirr / Chapa',
   'checkout.codLabel': 'Cash on Delivery',
+  'checkout.chapaLabel': 'Telebirr / Chapa (ETB)',
+  'checkout.chapaSub': 'Pay in Ethiopian Birr via Telebirr, CBE Birr, Amole, or local cards through Chapa.',
+  'checkout.chapaNotice': 'When CHAPA_SECRET_KEY is active on your Django backend, you are redirected to Chapa’s secure checkout and verified via webhook. Otherwise your order is saved as Pending Payment.',
   'checkout.cardLabel': 'Card Payment (Pending Provider Setup)',
 
   // Account
@@ -653,7 +657,11 @@ const AM_MESSAGES: Record<TranslationKey, string> = {
   'checkout.placingOrder': 'ትዕዛዝ እየተመዘገበ ነው...',
   'checkout.placeCod': 'ሲደርስ በጥሬ ገንዘብ ይዘዙ',
   'checkout.placePending': 'ትዕዛዙን አስቀምጥ (ክፍያ በመጠባበቅ ላይ)',
+  'checkout.placeChapa': 'በTelebirr / Chapa ይቀጥሉ',
   'checkout.codLabel': 'ሲደርስ በጥሬ ገንዘብ ክፍያ',
+  'checkout.chapaLabel': 'Telebirr / Chapa (ETB)',
+  'checkout.chapaSub': 'በChapa በኩል በTelebirr፣ CBE Birr፣ Amole ወይም በኢትዮጵያ ካርድ በብር ይክፈሉ።',
+  'checkout.chapaNotice': 'CHAPA_SECRET_KEY በDjango Backend ላይ ሲገባ ወደ Chapa ደህንነቱ የተጠበቀ ክፍያ ገጽ ይመራዎታል፤ ካልተገባ ግን ትዕዛዙ በመጠባበቅ ላይ (Pending Payment) ተብሎ ይቀመጣል።',
   'checkout.cardLabel': 'የካርድ ክፍያ (አገልግሎቱ በመዘጋጀት ላይ)',
 
   // Account

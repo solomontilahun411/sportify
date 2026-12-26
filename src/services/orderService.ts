@@ -110,6 +110,22 @@ export const orderService = {
     });
   },
 
+  createChapaSession(
+    orderNumber: string,
+    returnUrl: string
+  ): Promise<{ tx_ref: string; amount_etb: number; currency: string; checkout_url: string }> {
+    return apiRequest('/payments/chapa/initialize/', {
+      method: 'POST',
+      body: { order_number: orderNumber, return_url: returnUrl },
+    });
+  },
+
+  verifyChapaPayment(
+    txRef: string
+  ): Promise<{ order_number: string; payment_status: string; verified: boolean; currency: string }> {
+    return apiRequest(`/payments/chapa/verify/${encodeURIComponent(txRef)}/`);
+  },
+
   validateCoupon(code: string, subtotal: number) {
     return apiRequest<{
       valid: boolean;

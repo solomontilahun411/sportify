@@ -9,6 +9,7 @@ import {
   Gift,
   MapPin,
   ShieldAlert,
+  Smartphone,
   Tag,
   Truck,
 } from 'lucide-react';
@@ -21,6 +22,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { isApiEnabled } from '../services/api';
 import { orderService } from '../services/orderService';
+import { giftCardSyncService, isAllowedChapaCheckoutUrl } from '../services/syncServices';
 import type { Address, DeliveryMethod, Order } from '../types/store';
 import {
   computePointsEarned,
@@ -73,7 +75,9 @@ export const CheckoutPage: React.FC = () => {
   const [saveNewAddress, setSaveNewAddress] = useState(false);
   const [newAddressLabel, setNewAddressLabel] = useState('Home');
 
-  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'stripe_sandbox'>('cod');
+  const [paymentMethod, setPaymentMethod] = useState<'cod' | 'chapa_telebirr' | 'stripe_sandbox'>(
+    'cod'
+  );
   const [giftWrap, setGiftWrap] = useState(false);
   const [giftNote, setGiftNote] = useState('');
   const [promoCode, setPromoCode] = useState('');
@@ -158,7 +162,9 @@ export const CheckoutPage: React.FC = () => {
             <p className="mt-2 text-sm text-[#555555] leading-relaxed">
               {confirmedOrder.paymentMethod === 'cod'
                 ? `Thank you, ${confirmedOrder.customerName}. Your Cash on Delivery order is scheduled for preparation.`
-                : `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured — connect your live Stripe backend endpoint to complete card confirmation.`}
+                : confirmedOrder.paymentMethod === 'chapa_telebirr'
+                  ? `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured yet — once CHAPA_SECRET_KEY and CHAPA_WEBHOOK_SECRET are configured on the backend, Telebirr/Chapa payments are verified automatically.`
+                  : `Your order draft ${confirmedOrder.id} has been recorded. No real payment has been captured — connect your live Stripe backend endpoint to complete card confirmation.`}
             </p>
 
             <div className="mt-6 grid grid-cols-1 gap-4 border-t border-b border-[#E5E5E5] py-5 text-sm sm:grid-cols-3 tabular-nums">
@@ -334,6 +340,11 @@ export const CheckoutPage: React.FC = () => {
           setGiftCards(redeemed.cards);
           saveGiftCards(redeemed.cards);
         }
+        if (isApiEnabled() && user) {
+          void giftCardSyncService
+            .redeem(appliedGiftCardCode, order.id, giftCardCredit)
+            .catch(() => undefined);
+        }
         setAppliedGiftCardCode(null);
       }
 
@@ -355,7 +366,28 @@ export const CheckoutPage: React.FC = () => {
         setEarnedPoints(pointsPreview);
       }
 
-      if (paymentMethod === 'stripe_sandbox' && isApiEnabled()) {
+      if (paymentMethod === 'chapa_telebirr' && isApiEnabled()) {
+        try {
+          const session = await orderService.createChapaSession(
+            order.id,
+            `${window.location.origin}/orders`
+          );
+          if (session?.checkout_url && isAllowedChapaCheckoutUrl(session.checkout_url)) {
+            clearCart();
+            window.location.assign(session.checkout_url);
+            return;
+          }
+          addToast(
+            'Order saved — configure CHAPA_SECRET_KEY on backend to capture live Telebirr/Chapa payment.',
+            'info'
+          );
+        } catch {
+          addToast(
+            'Order saved — configure CHAPA_SECRET_KEY on backend to capture live Telebirr/Chapa payment.',
+            'info'
+          );
+        }
+      } else if (paymentMethod === 'stripe_sandbox' && isApiEnabled()) {
         try {
           await orderService.createStripeIntent(order.id);
         } catch {
@@ -714,6 +746,35 @@ export const CheckoutPage: React.FC = () => {
 
             <label
               className={`flex items-start gap-3 border p-4 cursor-pointer ${
+                paymentMethod === 'chapa_telebirr'
+                  ? 'border-black bg-[#F5F5F5]'
+                  : 'border-[#D4D4D4]'
+              }`}
+            >
+              <input
+                type="radio"
+                name="payment"
+                checked={paymentMethod === 'chapa_telebirr'}
+                onChange={() => setPaymentMethod('chapa_telebirr')}
+                className="mt-1 accent-black"
+              />
+              <div>
+                <p className="flex items-center gap-2 text-sm font-semibold text-black">
+                  <Smartphone className="h-4 w-4 text-[#467867]" /> {t('checkout.chapaLabel')}
+                </p>
+                <p className="mt-0.5 text-xs text-[#666666]">{t('checkout.chapaSub')}</p>
+              </div>
+            </label>
+
+            {paymentMethod === 'chapa_telebirr' && (
+              <div className="flex items-start gap-2.5 border border-[#467867] bg-[#F5F9F7] p-3.5 text-xs text-[#2E4E43]">
+                <ShieldAlert className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
+                <p>{t('checkout.chapaNotice')}</p>
+              </div>
+            )}
+
+            <label
+              className={`flex items-start gap-3 border p-4 cursor-pointer ${
                 paymentMethod === 'stripe_sandbox'
                   ? 'border-black bg-[#F5F5F5]'
                   : 'border-[#D4D4D4]'
@@ -990,7 +1051,9 @@ export const CheckoutPage: React.FC = () => {
                 ? t('checkout.placingOrder')
                 : paymentMethod === 'cod'
                   ? t('checkout.placeCod')
-                  : t('checkout.placePending')}
+                  : paymentMethod === 'chapa_telebirr'
+                    ? t('checkout.placeChapa')
+                    : t('checkout.placePending')}
             </span>
             <ArrowRight className="h-4 w-4" />
           </button>

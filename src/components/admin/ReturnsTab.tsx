@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Download, RefreshCcw, Trash2 } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useStore } from '../../context/StoreContext';
+import { returnsSyncService } from '../../services/syncServices';
 import { downloadCsvFile } from '../../utils/adminReportsAndFit';
 import {
   buildReturnsCsv,
@@ -23,6 +24,24 @@ export const ReturnsTab: React.FC<{
   const [requests, setRequests] = useState<ReturnRequest[]>(() => loadReturnRequests());
   const [filter, setFilter] = useState<'all' | ReturnRequestStatus>('all');
 
+  useEffect(() => {
+    let active = true;
+    void returnsSyncService
+      .list()
+      .then((remote) => {
+        if (!active || !remote) return;
+        setRequests(remote);
+        saveReturnRequests(remote);
+        onCountChange?.(remote.filter((r) => r.status === 'Requested').length);
+      })
+      .catch(() => {
+        // retain local cache when offline or unauthenticated
+      });
+    return () => {
+      active = false;
+    };
+  }, [onCountChange]);
+
   const syncRequests = (next: ReturnRequest[]) => {
     setRequests(next);
     saveReturnRequests(next);
@@ -34,12 +53,14 @@ export const ReturnsTab: React.FC<{
   const handleStatusChange = (id: string, status: ReturnRequestStatus) => {
     const next = updateReturnRequestStatus(requests, id, status);
     syncRequests(next);
+    void returnsSyncService.updateStatusByCode(id, status).catch(() => {});
     addToast(`Return ${id} updated to ${status}`, 'success');
   };
 
   const handleDelete = (id: string) => {
     const next = removeReturnRequest(requests, id);
     syncRequests(next);
+    void returnsSyncService.removeByCode(id).catch(() => {});
     addToast(`Return ${id} removed`, 'info');
   };
 

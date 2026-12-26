@@ -10,6 +10,7 @@ import {
   type ReturnRequestType,
   createReturnRequest,
 } from '../utils/returnsAndGiftCards';
+import { returnsSyncService } from '../services/syncServices';
 import { SafeImage } from './SafeImage';
 
 interface ReturnExchangeModalProps {
@@ -90,6 +91,9 @@ export const ReturnExchangeModal: React.FC<ReturnExchangeModalProps> = ({
     }
 
     setError('');
+    void returnsSyncService.create(res.added!).catch(() => {
+      // local record retained cleanly if offline or backend unavailable
+    });
     addToast(
       `Request ${res.added!.id} submitted for ${order.id} (${type === 'exchange' ? 'Exchange' : 'Return'})`,
       'success'
