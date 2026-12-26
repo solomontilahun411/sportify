@@ -135,3 +135,31 @@ def send_back_in_stock_notification(alert) -> dict:
         "email": _send_email_safe(subject, body, alert.email),
         "sms": False,
     }
+
+
+def send_password_reset_notification(email: str, reset_url: str) -> dict:
+    subject = "Reset your SPORTIFY password"
+    body = (
+        "Hi,\n\n"
+        "We received a request to reset your SPORTIFY password.\n"
+        f"Click the secure link below to choose a new password:\n{reset_url}\n\n"
+        "If you did not request this, you can safely ignore this email."
+    )
+    return {
+        "email": _send_email_safe(subject, body, email),
+        "sms": False,
+    }
+
+
+def send_support_reply_notification(support_msg) -> dict:
+    subject = f"SPORTIFY Support Reply — {support_msg.topic}"
+    body = (
+        f"Hi {support_msg.name},\n\n"
+        f"Our support team replied to your message regarding \"{support_msg.topic}\":\n\n"
+        f"{support_msg.admin_reply}\n\n"
+        "Thank you for reaching out to SPORTIFY."
+    )
+    return {
+        "email": _send_email_safe(subject, body, support_msg.email),
+        "sms": False,
+    }

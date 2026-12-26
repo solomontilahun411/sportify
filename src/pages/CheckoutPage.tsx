@@ -24,14 +24,25 @@ import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { isApiEnabled } from '../services/api';
+import { authService } from '../services/authService';
 import { orderService } from '../services/orderService';
 import { giftCardSyncService, isAllowedChapaCheckoutUrl } from '../services/syncServices';
-import type { Address, DeliveryMethod, Order } from '../types/store';
+import type { Address, Order } from '../types/store';
 import {
   computePointsEarned,
   getDeliveryEstimate,
   getEligibleCoupons,
 } from '../utils/checkoutLogic';
+import {
+  calculateClubPointsDiscount,
+  calculateZoneShippingFee,
+  type DeliveryZoneId,
+  DOLLARS_PER_REDEEM_STEP,
+  ETHIOPIA_DELIVERY_ZONES,
+  getDeliveryZoneById,
+  getMaxRedeemablePoints,
+  POINTS_REDEEM_STEP,
+} from '../utils/ethiopiaDeliveryAndClub';
 import { MAX_GIFT_NOTE_LENGTH, sanitizeGiftNote } from '../utils/orderAndCurrency';
 import {
   getPaymentDisplayLabel,
@@ -45,15 +56,13 @@ import {
 } from '../utils/returnsAndGiftCards';
 
 export const CheckoutPage: React.FC = () => {
-  const { user, addAddress, awardClubPoints } = useAuth();
+  const { user, addAddress, awardClubPoints, deductClubPoints } = useAuth();
   const { formatPrice } = useCurrency();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const {
     items,
     subtotal,
     discount,
-    shippingCost,
-    total,
     coupon,
     deliveryMethod,
     setDeliveryMethod,
@@ -78,9 +87,14 @@ export const CheckoutPage: React.FC = () => {
   const [city, setCity] = useState(defaultAddr?.city ?? '');
   const [state, setState] = useState(defaultAddr?.state ?? '');
   const [postalCode, setPostalCode] = useState(defaultAddr?.postalCode ?? '');
-  const [country, setCountry] = useState(defaultAddr?.country ?? 'United States');
+  const [country, setCountry] = useState(defaultAddr?.country ?? 'Ethiopia');
   const [saveNewAddress, setSaveNewAddress] = useState(false);
   const [newAddressLabel, setNewAddressLabel] = useState('Home');
+
+  const [selectedZoneId, setSelectedZoneId] = useState<DeliveryZoneId>('addis_central');
+  const [pointsInput, setPointsInput] = useState('');
+  const [appliedPoints, setAppliedPoints] = useState(0);
+  const [pointsFeedback, setPointsFeedback] = useState('');
 
   const [paymentMethod, setPaymentMethod] = useState<
     'cod' | 'chapa' | 'telebirr' | 'cbe_birr' | 'stripe_sandbox' | 'paypal'
@@ -100,24 +114,43 @@ export const CheckoutPage: React.FC = () => {
   const [earnedPoints, setEarnedPoints] = useState(0);
   const [invoiceOpen, setInvoiceOpen] = useState(false);
 
+  const netSubtotal = Math.max(0, subtotal - discount);
+  const activeZone = useMemo(() => getDeliveryZoneById(selectedZoneId), [selectedZoneId]);
+  const zoneShipping = useMemo(
+    () =>
+      coupon?.type === 'shipping' ? 0 : calculateZoneShippingFee(selectedZoneId, netSubtotal),
+    [coupon?.type, netSubtotal, selectedZoneId]
+  );
+  const totalWithZone = Math.max(0, Math.round((netSubtotal + zoneShipping) * 100) / 100);
+
+  const maxRedeemablePoints = useMemo(
+    () => (user ? getMaxRedeemablePoints(user.clubPoints, totalWithZone) : 0),
+    [user, totalWithZone]
+  );
+
+  const pointsCalc = useMemo(() => {
+    if (!user || appliedPoints <= 0) {
+      return { ok: true as const, pointsToRedeem: 0, discountUsd: 0 };
+    }
+    return calculateClubPointsDiscount(user.clubPoints, totalWithZone, appliedPoints);
+  }, [appliedPoints, totalWithZone, user]);
+
+  const pointsApplied = pointsCalc.ok ? pointsCalc.pointsToRedeem : 0;
+  const pointsDiscount = pointsCalc.ok ? pointsCalc.discountUsd : 0;
+
   const giftCardCalc = useMemo(() => {
     if (!appliedGiftCardCode) return null;
-    return calculateGiftCardRedemption(giftCards, appliedGiftCardCode, total);
-  }, [appliedGiftCardCode, giftCards, total]);
+    return calculateGiftCardRedemption(giftCards, appliedGiftCardCode, totalWithZone);
+  }, [appliedGiftCardCode, giftCards, totalWithZone]);
 
   const giftCardCredit = giftCardCalc?.ok ? giftCardCalc.amountToApply : 0;
-  const amountDue = Math.max(0, Math.round((total - giftCardCredit) * 100) / 100);
+  const amountDue = Math.max(
+    0,
+    Math.round((totalWithZone - giftCardCredit - pointsDiscount) * 100) / 100
+  );
 
   const pointsPreview = useMemo(() => computePointsEarned(amountDue), [amountDue]);
   const eligibleCoupons = useMemo(() => getEligibleCoupons(coupons, subtotal), [coupons, subtotal]);
-  const deliveryEstimates = useMemo(
-    () => ({
-      standard: getDeliveryEstimate('standard'),
-      express: getDeliveryEstimate('express'),
-      'next-day': getDeliveryEstimate('next-day'),
-    }),
-    []
-  );
 
   const selectSavedAddress = (addr: Address) => {
     setSelectedAddressId(addr.id);
@@ -137,7 +170,7 @@ export const CheckoutPage: React.FC = () => {
     setCity('');
     setState('');
     setPostalCode('');
-    setCountry('United States');
+    setCountry('Ethiopia');
   };
 
   if (confirmedOrder) {
@@ -188,6 +221,11 @@ export const CheckoutPage: React.FC = () => {
                 {confirmedOrder.giftCardApplied && confirmedOrder.giftCardApplied > 0 && (
                   <p className="text-[11px] text-[#467867] font-medium">
                     Includes -{formatPrice(confirmedOrder.giftCardApplied)} gift card
+                  </p>
+                )}
+                {confirmedOrder.pointsDiscount && confirmedOrder.pointsDiscount > 0 && (
+                  <p className="text-[11px] text-[#467867] font-medium">
+                    Includes -{formatPrice(confirmedOrder.pointsDiscount)} club points ({confirmedOrder.pointsRedeemed} pts)
                   </p>
                 )}
               </div>
@@ -300,7 +338,12 @@ export const CheckoutPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    if (!fullName.trim() || !email.trim() || !street.trim() || !city.trim() || !postalCode.trim()) {
+    const effectiveStreet = activeZone.isPickup
+      ? street.trim() || activeZone.pickupAddress || 'Bole Medhanialem Flagship Store'
+      : street.trim();
+    const effectiveCity = activeZone.isPickup ? city.trim() || 'Addis Ababa' : city.trim();
+    const effectivePostal = activeZone.isPickup ? postalCode.trim() || '1000' : postalCode.trim();
+    if (!fullName.trim() || !email.trim() || !effectiveStreet || !effectiveCity || !effectivePostal) {
       setFormError('Please complete all required customer and shipping address fields.');
       return;
     }
@@ -319,14 +362,16 @@ export const CheckoutPage: React.FC = () => {
         customerEmail: email.trim(),
         shippingAddress: {
           fullName: fullName.trim(),
-          street: street.trim(),
-          city: city.trim(),
-          state: state.trim() || 'N/A',
-          postalCode: postalCode.trim(),
-          country: country.trim() || 'United States',
+          street: effectiveStreet,
+          city: effectiveCity,
+          state: state.trim() || (activeZone.isPickup ? 'Addis Ababa' : 'N/A'),
+          postalCode: effectivePostal,
+          country: country.trim() || 'Ethiopia',
           phone: phone.trim() || 'Not provided',
         },
         deliveryMethod,
+        deliveryZone: selectedZoneId,
+        pickupLocation: activeZone.isPickup ? activeZone.pickupAddress : undefined,
         paymentMethod,
         paymentReference: refCheck.clean || undefined,
         paymentStatus:
@@ -345,13 +390,15 @@ export const CheckoutPage: React.FC = () => {
         })),
         subtotal,
         discount,
-        shipping: shippingCost,
+        shipping: zoneShipping,
         total: amountDue,
         couponCode: coupon?.code,
         giftWrap: giftWrap || undefined,
         giftNote: sanitizeGiftNote(giftNote) || undefined,
         giftCardCode: giftCardCredit > 0 && appliedGiftCardCode ? appliedGiftCardCode : undefined,
         giftCardApplied: giftCardCredit > 0 ? giftCardCredit : undefined,
+        pointsRedeemed: pointsApplied > 0 ? pointsApplied : undefined,
+        pointsDiscount: pointsDiscount > 0 ? pointsDiscount : undefined,
       });
 
       if (giftCardCredit > 0 && appliedGiftCardCode) {
@@ -368,15 +415,26 @@ export const CheckoutPage: React.FC = () => {
         setAppliedGiftCardCode(null);
       }
 
-      if (user && selectedAddressId === 'new' && saveNewAddress) {
+      if (user && pointsApplied > 0) {
+        deductClubPoints(pointsApplied);
+        if (isApiEnabled()) {
+          void authService
+            .redeemClubPoints(pointsApplied, totalWithZone)
+            .catch(() => undefined);
+        }
+        setAppliedPoints(0);
+        setPointsInput('');
+      }
+
+      if (user && selectedAddressId === 'new' && saveNewAddress && !activeZone.isPickup) {
         addAddress({
           label: newAddressLabel.trim() || 'Shipping',
           fullName: fullName.trim(),
-          street: street.trim(),
-          city: city.trim(),
+          street: effectiveStreet,
+          city: effectiveCity,
           state: state.trim() || 'N/A',
-          postalCode: postalCode.trim(),
-          country: country.trim() || 'United States',
+          postalCode: effectivePostal,
+          country: country.trim() || 'Ethiopia',
           phone: phone.trim(),
         });
       }
@@ -465,7 +523,7 @@ export const CheckoutPage: React.FC = () => {
     if (!clean) return;
     const latestCards = loadGiftCards();
     setGiftCards(latestCards);
-    const calc = calculateGiftCardRedemption(latestCards, clean, total);
+    const calc = calculateGiftCardRedemption(latestCards, clean, totalWithZone);
     if (!calc.ok) {
       const msg =
         calc.reason === 'not_found'
@@ -692,67 +750,69 @@ export const CheckoutPage: React.FC = () => {
             )}
           </section>
 
-          {/* Delivery Method */}
+          {/* Delivery Zone & Store Pickup (Addis Ababa & Regions) */}
           <section className="border-t border-[#E5E5E5] pt-7 space-y-3">
-            <h2 className="font-display text-2xl font-bold uppercase text-black">
-              {t('checkout.stepDelivery')}
-            </h2>
-            {(
-              [
-                {
-                  id: 'standard',
-                  label: 'Standard Delivery',
-                  est: deliveryEstimates.standard,
-                  price:
-                    subtotal - discount >= 100 || coupon?.type === 'shipping'
-                      ? 'Free'
-                      : formatPrice(12),
-                },
-                {
-                  id: 'express',
-                  label: 'Express Courier',
-                  est: deliveryEstimates.express,
-                  price: formatPrice(15),
-                },
-                {
-                  id: 'next-day',
-                  label: 'Next-Day Priority',
-                  est: deliveryEstimates['next-day'],
-                  price: formatPrice(25),
-                },
-              ] as {
-                id: DeliveryMethod;
-                label: string;
-                est: ReturnType<typeof getDeliveryEstimate>;
-                price: string;
-              }[]
-            ).map((opt) => (
-              <label
-                key={opt.id}
-                className={`flex items-center justify-between border p-4 cursor-pointer transition-colors ${
-                  deliveryMethod === opt.id
-                    ? 'border-black bg-[#F5F5F5]'
-                    : 'border-[#D4D4D4] hover:border-black'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <input
-                    type="radio"
-                    name="delivery"
-                    checked={deliveryMethod === opt.id}
-                    onChange={() => setDeliveryMethod(opt.id)}
-                    className="accent-black"
-                  />
-                  <span>
-                    <span className="block text-sm font-semibold text-black">{opt.label}</span>
-                    <span className="block text-xs text-[#666666]">
-                      Est. {opt.est.rangeLabel} · {opt.est.windowText}
+            <div>
+              <h2 className="font-display text-2xl font-bold uppercase text-black">
+                {t('checkout.stepDelivery')}
+              </h2>
+              <p className="mt-0.5 text-xs text-[#666666]">{t('checkout.deliveryZonesSub')}</p>
+            </div>
+            {ETHIOPIA_DELIVERY_ZONES.map((zone) => {
+              const fee =
+                coupon?.type === 'shipping' ? 0 : calculateZoneShippingFee(zone.id, netSubtotal);
+              const selected = selectedZoneId === zone.id;
+              return (
+                <label
+                  key={zone.id}
+                  className={`flex items-center justify-between gap-3 border p-4 cursor-pointer transition-colors ${
+                    selected
+                      ? 'border-black bg-[#F5F5F5]'
+                      : 'border-[#D4D4D4] hover:border-black'
+                  }`}
+                >
+                  <span className="flex items-start gap-3 min-w-0">
+                    <input
+                      type="radio"
+                      name="deliveryZone"
+                      checked={selected}
+                      onChange={() => {
+                        setSelectedZoneId(zone.id);
+                        if (zone.id === 'international') setDeliveryMethod('next-day');
+                        else if (zone.id === 'regional_adama' || zone.id === 'regional_major') {
+                          setDeliveryMethod('express');
+                        } else setDeliveryMethod('standard');
+                      }}
+                      className="mt-1 accent-black shrink-0"
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-black">
+                        {language === 'am' ? zone.labelAm : zone.labelEn}
+                      </span>
+                      <span className="block text-xs text-[#666666]">
+                        {language === 'am' ? zone.areasAm : zone.areasEn} ·{' '}
+                        {language === 'am' ? zone.etaAm : zone.etaEn}
+                        {zone.freeOverUsd && fee > 0
+                          ? ` · ${t('checkout.freeOverPrefix')} ${formatPrice(zone.freeOverUsd)}`
+                          : ''}
+                      </span>
                     </span>
                   </span>
-                </span>
-                <span className="text-sm font-bold text-black tabular-nums">{opt.price}</span>
-              </label>
-            ))}
+                  <span className="shrink-0 text-sm font-bold text-black tabular-nums">
+                    {fee === 0 ? t('checkout.free') : formatPrice(fee)}
+                  </span>
+                </label>
+              );
+            })}
+            {activeZone.isPickup && (
+              <div className="flex items-start gap-2.5 border border-[#467867] bg-[#ECF5F2] p-3.5 text-xs text-[#2F5B4C]">
+                <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
+                <p>
+                  <span className="font-semibold">{t('checkout.pickupNoticeTitle')}:</span>{' '}
+                  {activeZone.pickupAddress} — {t('checkout.pickupNoticeSub')}
+                </p>
+              </div>
+            )}
           </section>
 
           {/* Payment Method — Ethiopian & International Rails */}
@@ -1171,6 +1231,106 @@ export const CheckoutPage: React.FC = () => {
             )}
           </div>
 
+          {/* Sportify Club Points Redemption */}
+          <div className="border-t border-[#E0E0E0] pt-4 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-wider text-black">
+                <Award className="h-3.5 w-3.5 text-[#467867]" />
+                {t('checkout.redeemPointsTitle')}
+              </span>
+              {user && (
+                <span className="text-[#666666] tabular-nums">
+                  {user.clubPoints.toLocaleString()} pts ({POINTS_REDEEM_STEP} = ${DOLLARS_PER_REDEEM_STEP})
+                </span>
+              )}
+            </div>
+            {!user ? (
+              <p className="text-[11px] text-[#666666]">
+                <Link to="/account" className="underline text-black hover:text-[#467867]">
+                  {t('checkout.signInForPoints')}
+                </Link>
+              </p>
+            ) : pointsApplied > 0 ? (
+              <div className="flex items-center justify-between text-xs bg-white px-3 py-2 border border-[#467867]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-black tabular-nums">
+                  <Award className="h-3.5 w-3.5 text-[#467867]" />
+                  <span>{pointsApplied} pts</span>
+                  <span className="text-[#467867]">(-{formatPrice(pointsDiscount)})</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAppliedPoints(0);
+                    setPointsInput('');
+                    setPointsFeedback('');
+                  }}
+                  className="underline text-[#666666] hover:text-black cursor-pointer"
+                >
+                  {t('checkout.remove')}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    min={0}
+                    step={POINTS_REDEEM_STEP}
+                    max={maxRedeemablePoints}
+                    value={pointsInput}
+                    onChange={(e) => {
+                      setPointsInput(e.target.value);
+                      if (pointsFeedback) setPointsFeedback('');
+                    }}
+                    placeholder={`e.g. ${maxRedeemablePoints || POINTS_REDEEM_STEP}`}
+                    aria-label="Sportify Club points to redeem"
+                    className="h-10 flex-1 border border-[#D4D4D4] bg-white px-3 text-xs tabular-nums outline-none focus:border-black"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const raw = Number(pointsInput);
+                      const check = calculateClubPointsDiscount(
+                        user.clubPoints,
+                        totalWithZone,
+                        raw
+                      );
+                      if (!check.ok) {
+                        setPointsFeedback(check.error);
+                        return;
+                      }
+                      if (check.pointsToRedeem === 0) {
+                        setPointsFeedback(
+                          `Enter at least ${POINTS_REDEEM_STEP} points (100 pts = $${DOLLARS_PER_REDEEM_STEP}).`
+                        );
+                        return;
+                      }
+                      setAppliedPoints(check.pointsToRedeem);
+                      setPointsFeedback('');
+                    }}
+                    className="h-10 border border-black bg-white px-3 text-xs font-bold uppercase tracking-wider hover:bg-black hover:text-white transition-colors cursor-pointer"
+                  >
+                    {t('checkout.apply')}
+                  </button>
+                  {maxRedeemablePoints >= POINTS_REDEEM_STEP && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPointsInput(String(maxRedeemablePoints));
+                        setAppliedPoints(maxRedeemablePoints);
+                        setPointsFeedback('');
+                      }}
+                      className="h-10 bg-black px-3 text-[11px] font-bold uppercase tracking-wider text-white hover:bg-neutral-800 transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      {t('checkout.useMaxPoints')}
+                    </button>
+                  )}
+                </div>
+                {pointsFeedback && <p className="text-[11px] text-red-600">{pointsFeedback}</p>}
+              </div>
+            )}
+          </div>
+
           <div className="space-y-2 border-t border-[#E0E0E0] pt-4 text-sm tabular-nums">
             <div className="flex justify-between text-[#555555]">
               <span>{t('checkout.subtotal')}</span>
@@ -1182,6 +1342,14 @@ export const CheckoutPage: React.FC = () => {
                 <span>-{formatPrice(discount)}</span>
               </div>
             )}
+            {pointsDiscount > 0 && (
+              <div className="flex justify-between text-[#467867] font-medium">
+                <span>
+                  {t('checkout.clubPointsDiscount')} ({pointsApplied} pts)
+                </span>
+                <span>-{formatPrice(pointsDiscount)}</span>
+              </div>
+            )}
             {giftCardCredit > 0 && (
               <div className="flex justify-between text-[#467867] font-medium">
                 <span>{t('checkout.giftCardCredit')}</span>
@@ -1190,7 +1358,7 @@ export const CheckoutPage: React.FC = () => {
             )}
             <div className="flex justify-between text-[#555555]">
               <span>{t('checkout.shipping')}</span>
-              <span>{shippingCost === 0 ? t('checkout.free') : formatPrice(shippingCost)}</span>
+              <span>{zoneShipping === 0 ? t('checkout.free') : formatPrice(zoneShipping)}</span>
             </div>
             <div className="flex justify-between border-t border-[#D4D4D4] pt-3 text-lg font-bold text-black">
               <span>{t('checkout.total')}</span>

@@ -145,6 +145,10 @@ export interface Order {
   giftNote?: string;
   giftCardCode?: string;
   giftCardApplied?: number;
+  deliveryZone?: string;
+  pickupLocation?: string;
+  pointsRedeemed?: number;
+  pointsDiscount?: number;
 }
 
 export interface Coupon {

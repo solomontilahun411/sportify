@@ -41,7 +41,7 @@ class Address(models.Model):
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=100, blank=True)
     postal_code = models.CharField(max_length=24)
-    country = models.CharField(max_length=100, default="United States")
+    country = models.CharField(max_length=100, default="Ethiopia")
     phone = models.CharField(max_length=32, blank=True)
     is_default = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -52,3 +52,27 @@ class Address(models.Model):
 
     def __str__(self) -> str:
         return f"{self.label} — {self.city}"
+
+
+class SupportMessage(models.Model):
+    STATUS_CHOICES = (
+        ("open", "Open"),
+        ("in_progress", "In Progress"),
+        ("resolved", "Resolved"),
+    )
+
+    name = models.CharField(max_length=120)
+    email = models.EmailField()
+    topic = models.CharField(max_length=80, default="Order Support")
+    order_number = models.CharField(max_length=40, blank=True)
+    message = models.TextField(max_length=2000)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="open")
+    admin_reply = models.TextField(blank=True, max_length=2000)
+    replied_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"Support<{self.topic} from {self.email}>"

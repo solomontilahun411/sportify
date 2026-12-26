@@ -326,3 +326,77 @@ class OrdersAPITests(APITestCase):
         )
         self.assertEqual(paypal.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
 
+    def test_password_reset_does_not_enumerate_emails(self):
+        res_unknown = self.client.post(
+            "/api/accounts/password-reset/",
+            {"email": "nonexistent@example.com"},
+            format="json",
+        )
+        res_known = self.client.post(
+            "/api/accounts/password-reset/",
+            {"email": self.user_a.email},
+            format="json",
+        )
+        self.assertEqual(res_unknown.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_known.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_unknown.data["detail"], res_known.data["detail"])
+
+    def test_support_inbox_public_submit_and_admin_only_list(self):
+        created = self.client.post(
+            "/api/accounts/support/",
+            {
+                "name": "Hanna",
+                "email": "hanna@example.com",
+                "topic": "Order Support",
+                "message": "When will my order reach Bole?",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        msg_id = created.data["id"]
+
+        denied = self.client.get("/api/accounts/support/")
+        self.assertEqual(denied.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.admin)
+        listed = self.client.get("/api/accounts/support/")
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(listed.data["count"], 1)
+
+        replied = self.client.patch(
+            f"/api/accounts/support/{msg_id}/",
+            {"admin_reply": "It arrives today before 5 PM."},
+            format="json",
+        )
+        self.assertEqual(replied.status_code, status.HTTP_200_OK)
+        self.assertEqual(replied.data["status"], "resolved")
+
+    def test_redeem_club_points_enforces_balance_and_cap(self):
+        profile = self.user_a.profile
+        profile.club_points = 500
+        profile.save(update_fields=["club_points"])
+
+        self.client.force_authenticate(user=self.user_a)
+        bad_step = self.client.post(
+            "/api/accounts/redeem-points/",
+            {"points": 150, "order_amount": "100.00"},
+            format="json",
+        )
+        self.assertEqual(bad_step.status_code, status.HTTP_400_BAD_REQUEST)
+
+        over_cap = self.client.post(
+            "/api/accounts/redeem-points/",
+            {"points": 400, "order_amount": "30.00"},
+            format="json",
+        )
+        self.assertEqual(over_cap.status_code, status.HTTP_400_BAD_REQUEST)
+
+        ok = self.client.post(
+            "/api/accounts/redeem-points/",
+            {"points": 200, "order_amount": "100.00"},
+            format="json",
+        )
+        self.assertEqual(ok.status_code, status.HTTP_200_OK)
+        self.assertEqual(ok.data["remaining_points"], 300)
+        self.assertEqual(Decimal(ok.data["discount_amount"]), Decimal("10.00"))
+

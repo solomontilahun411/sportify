@@ -126,6 +126,36 @@ export const authService = {
     await apiRequest(`/accounts/addresses/${id}/`, { method: 'DELETE' });
   },
 
+  requestPasswordReset(email: string): Promise<{ detail: string }> {
+    return apiRequest<{ detail: string }>('/accounts/password-reset/', {
+      method: 'POST',
+      auth: false,
+      body: { email },
+    });
+  },
+
+  confirmPasswordReset(
+    uid: string,
+    token: string,
+    newPassword: string
+  ): Promise<{ detail: string }> {
+    return apiRequest<{ detail: string }>('/accounts/password-reset/confirm/', {
+      method: 'POST',
+      auth: false,
+      body: { uid, token, new_password: newPassword },
+    });
+  },
+
+  redeemClubPoints(
+    points: number,
+    orderAmount: number
+  ): Promise<{ redeemed_points: number; discount_amount: string; remaining_points: number }> {
+    return apiRequest('/accounts/redeem-points/', {
+      method: 'POST',
+      body: { points, order_amount: orderAmount.toFixed(2) },
+    });
+  },
+
   logout(): void {
     clearTokens();
   },

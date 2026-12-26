@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
@@ -15,6 +15,8 @@ import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
+import { isApiEnabled } from '../services/api';
+import { authService } from '../services/authService';
 import type { Order } from '../types/store';
 import { computeClubTier } from '../utils/checkoutLogic';
 
@@ -36,9 +38,15 @@ export const AccountPage: React.FC = () => {
   const { orders, addToast } = useStore();
   const { t } = useLanguage();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const resetUid = searchParams.get('reset_uid');
+  const resetToken = searchParams.get('reset_token');
+
   const [mode, setMode] = useState<AuthMode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [authMsg, setAuthMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -55,7 +63,7 @@ export const AccountPage: React.FC = () => {
   const [addrCity, setAddrCity] = useState('');
   const [addrState, setAddrState] = useState('');
   const [addrPostal, setAddrPostal] = useState('');
-  const [addrCountry, setAddrCountry] = useState('United States');
+  const [addrCountry, setAddrCountry] = useState('Ethiopia');
   const [addrDefault, setAddrDefault] = useState(false);
 
   // Printable invoice modal
@@ -68,18 +76,145 @@ export const AccountPage: React.FC = () => {
   }, [user]);
 
   if (!user) {
+    if (resetUid && resetToken) {
+      const handleConfirmReset = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (submitting) return;
+        if (newPassword.length < 8) {
+          setAuthMsg({ ok: false, text: 'New password must be at least 8 characters.' });
+          return;
+        }
+        if (newPassword !== confirmPassword) {
+          setAuthMsg({ ok: false, text: 'Passwords do not match.' });
+          return;
+        }
+        if (!isApiEnabled()) {
+          setAuthMsg({
+            ok: false,
+            text: 'Connect the Django backend (VITE_API_URL) to complete email password resets.',
+          });
+          return;
+        }
+        setSubmitting(true);
+        setAuthMsg(null);
+        try {
+          const res = await authService.confirmPasswordReset(resetUid, resetToken, newPassword);
+          setNewPassword('');
+          setConfirmPassword('');
+          setSearchParams({}, { replace: true });
+          setMode('login');
+          setAuthMsg({ ok: true, text: res.detail || 'Password updated. You can now sign in.' });
+        } catch (err) {
+          setAuthMsg({
+            ok: false,
+            text: err instanceof Error ? err.message : 'Invalid or expired reset link.',
+          });
+        } finally {
+          setSubmitting(false);
+        }
+      };
+
+      return (
+        <main className="mx-auto max-w-lg px-4 py-14 sm:px-6">
+          <div className="border border-[#E5E5E5] bg-white p-7 sm:p-9">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#467867]">
+              {t('account.club')}
+            </p>
+            <h1 className="mt-1 font-display text-4xl font-extrabold uppercase text-black">
+              {t('account.setNewPassword')}
+            </h1>
+            <form onSubmit={handleConfirmReset} className="mt-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
+                  {t('account.newPassword')}
+                </label>
+                <input
+                  required
+                  minLength={8}
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="h-11 w-full border border-[#D4D4D4] px-3 text-sm outline-none focus:border-black"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
+                  {t('account.confirmPassword')}
+                </label>
+                <input
+                  required
+                  minLength={8}
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="h-11 w-full border border-[#D4D4D4] px-3 text-sm outline-none focus:border-black"
+                />
+              </div>
+              {authMsg && (
+                <p className={`text-xs ${authMsg.ok ? 'text-[#467867]' : 'text-red-600'}`}>
+                  {authMsg.text}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex h-12 w-full items-center justify-between bg-black px-5 text-xs font-bold uppercase tracking-[0.14em] text-white hover:bg-neutral-800 disabled:opacity-60 transition-colors cursor-pointer"
+              >
+                <span>{t('account.updatePassword')}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchParams({}, { replace: true });
+                  setAuthMsg(null);
+                }}
+                className="w-full text-center text-xs underline text-[#666666] hover:text-black cursor-pointer"
+              >
+                {t('account.backToSignIn')}
+              </button>
+            </form>
+          </div>
+        </main>
+      );
+    }
+
     const handleAuth = async (e: React.FormEvent) => {
       e.preventDefault();
       if (submitting) return;
       if (mode === 'forgot') {
-        if (!email.trim()) {
+        const cleanEmail = email.trim();
+        if (!cleanEmail) {
           setAuthMsg({ ok: false, text: 'Enter your account email to receive reset steps.' });
           return;
         }
-        setAuthMsg({
-          ok: true,
-          text: `If an account exists for ${email}, a password reset instruction link would be sent via your backend email service.`,
-        });
+        if (!isApiEnabled()) {
+          setAuthMsg({
+            ok: true,
+            text: `Reset email requests require connecting the Django backend (VITE_API_URL) and SMTP email settings. No email was sent in local preview mode.`,
+          });
+          return;
+        }
+        setSubmitting(true);
+        try {
+          const res = await authService.requestPasswordReset(cleanEmail);
+          setAuthMsg({
+            ok: true,
+            text:
+              res.detail ||
+              'If an account matches that email, a password reset link has been sent.',
+          });
+        } catch (err) {
+          setAuthMsg({
+            ok: false,
+            text:
+              err instanceof Error ? err.message : 'Unable to send reset request right now.',
+          });
+        } finally {
+          setSubmitting(false);
+        }
         return;
       }
       setSubmitting(true);
@@ -280,7 +415,7 @@ export const AccountPage: React.FC = () => {
       city: addrCity.trim(),
       state: addrState.trim() || 'N/A',
       postalCode: addrPostal.trim(),
-      country: addrCountry.trim() || 'United States',
+      country: addrCountry.trim() || 'Ethiopia',
       phone: user.phone ?? '',
       isDefault: addrDefault,
     });

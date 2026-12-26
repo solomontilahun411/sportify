@@ -35,6 +35,7 @@ interface AuthContextValue {
   removeAddress: (id: string) => void;
   setDefaultAddress: (id: string) => void;
   awardClubPoints: (points: number) => void;
+  deductClubPoints: (points: number) => void;
   toggleWishlist: (productId: string, productName?: string) => void;
   isWishlisted: (productId: string) => boolean;
 }
@@ -359,6 +360,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [currentUserId]
   );
 
+  const deductClubPoints = useCallback(
+    (points: number) => {
+      const safe = Math.max(0, Math.floor(points));
+      if (!currentUserId || safe === 0) return;
+      setAccounts((prev) =>
+        prev.map((acc) =>
+          acc.user.id === currentUserId
+            ? {
+                ...acc,
+                user: { ...acc.user, clubPoints: Math.max(0, acc.user.clubPoints - safe) },
+              }
+            : acc
+        )
+      );
+    },
+    [currentUserId]
+  );
+
   const toggleWishlist = useCallback(
     (productId: string, productName?: string) => {
       const exists = wishlist.includes(productId);
@@ -419,6 +438,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         removeAddress,
         setDefaultAddress,
         awardClubPoints,
+        deductClubPoints,
         toggleWishlist,
         isWishlisted,
       }}

@@ -12,6 +12,7 @@ import {
   MessageCircleQuestion,
   RefreshCcw,
   Gift,
+  Inbox,
 } from 'lucide-react';
 import { AnalyticsTab } from '../components/admin/AnalyticsTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
@@ -24,11 +25,13 @@ import { ProductsTab } from '../components/admin/ProductsTab';
 import { QuestionsTab } from '../components/admin/QuestionsTab';
 import { ReturnsTab } from '../components/admin/ReturnsTab';
 import { ReviewsTab } from '../components/admin/ReviewsTab';
+import { SupportTab } from '../components/admin/SupportTab';
 import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import type { Order, OrderStatus } from '../types/store';
 import { buildOrdersCsv, downloadCsvFile } from '../utils/adminReportsAndFit';
+import { loadSupportMessages } from '../utils/ethiopiaDeliveryAndClub';
 import { loadReturnRequests } from '../utils/returnsAndGiftCards';
 import { LOW_STOCK_THRESHOLD } from '../utils/storeLogic';
 
@@ -42,6 +45,7 @@ type AdminTab =
   | 'coupons'
   | 'reviews'
   | 'qa'
+  | 'support'
   | 'customers';
 
 export const AdminDashboardPage: React.FC = () => {
@@ -52,6 +56,9 @@ export const AdminDashboardPage: React.FC = () => {
   const [tab, setTab] = useState<AdminTab>('overview');
   const [openReturnsCount, setOpenReturnsCount] = useState(
     () => loadReturnRequests().filter((r) => r.status === 'Requested').length
+  );
+  const [openSupportCount, setOpenSupportCount] = useState(
+    () => loadSupportMessages().filter((m) => m.status !== 'resolved').length
   );
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
 
@@ -132,18 +139,23 @@ export const AdminDashboardPage: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="mt-4 flex overflow-x-auto gap-1 border-b border-[#E5E5E5] print:hidden">
+      <div className="mt-4 flex flex-wrap gap-x-1 gap-y-0 border-b border-[#E5E5E5] print:hidden">
         {(
           [
             { id: 'overview', label: 'Analytics', icon: BarChart3 },
             { id: 'products', label: `Products (${products.length})`, icon: Package },
-            { id: 'inventory', label: `Inventory (${metrics.lowStock} low)`, icon: Boxes },
+            { id: 'inventory', label: `Inventory (${metrics.lowStock})`, icon: Boxes },
             { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingCart },
             { id: 'returns', label: openReturnsCount > 0 ? `Returns (${openReturnsCount})` : 'Returns', icon: RefreshCcw },
             { id: 'gift-cards', label: 'Gift Cards', icon: Gift },
             { id: 'coupons', label: `Coupons (${coupons.length})`, icon: Tag },
             { id: 'reviews', label: `Reviews (${reviews.length})`, icon: MessageSquare },
             { id: 'qa', label: 'Q&A', icon: MessageCircleQuestion },
+            {
+              id: 'support',
+              label: openSupportCount > 0 ? `Support (${openSupportCount})` : 'Support',
+              icon: Inbox,
+            },
             { id: 'customers', label: `Customers (${allUsers.length})`, icon: Users },
           ] as { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[]
         ).map((t) => {
@@ -154,13 +166,13 @@ export const AdminDashboardPage: React.FC = () => {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex shrink-0 items-center gap-2 px-4 py-3 text-xs font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+              className={`inline-flex shrink-0 items-center gap-1.5 px-3 py-2.5 text-[11px] font-bold uppercase tracking-wider border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
                 active
                   ? 'border-black text-black'
                   : 'border-transparent text-[#666666] hover:text-black'
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-3.5 w-3.5" />
               {t.label}
             </button>
           );
@@ -199,6 +211,8 @@ export const AdminDashboardPage: React.FC = () => {
         {tab === 'reviews' && <ReviewsTab />}
 
         {tab === 'qa' && <QuestionsTab />}
+
+        {tab === 'support' && <SupportTab onCountChange={setOpenSupportCount} />}
 
         {tab === 'customers' && (
           <CustomersTab

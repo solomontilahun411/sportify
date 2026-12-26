@@ -422,6 +422,41 @@ const EN_MESSAGES = {
   'footer.link.clubRewards': 'Club Rewards',
   'footer.link.sustainability': 'Sustainability',
   'footer.link.contact': 'Contact Us',
+
+  // Ethiopia Delivery Zones & Club Points Redemption
+  'checkout.deliveryZonesSub': 'Choose Addis Ababa delivery, regional shipping, or free pickup at Bole Medhanialem.',
+  'checkout.freeOverPrefix': 'Free over',
+  'checkout.pickupNoticeTitle': 'Free Store Pickup',
+  'checkout.pickupNoticeSub': 'Bring your order ID or phone number. Ready in 2–4 hours.',
+  'checkout.redeemPointsTitle': 'Sportify Club Points',
+  'checkout.signInForPoints': 'Sign in to redeem Club Points (100 pts = $5 off)',
+  'checkout.useMaxPoints': 'Use Max',
+  'checkout.clubPointsDiscount': 'Club Points Discount',
+
+  // Password Reset Confirmation
+  'account.setNewPassword': 'Set New Password',
+  'account.newPassword': 'New Password (min 8 chars)',
+  'account.confirmPassword': 'Confirm New Password',
+  'account.updatePassword': 'Update Password',
+  'account.backToSignIn': 'Back to Sign In',
+
+  // Contact & Support Inbox
+  'contact.kicker': 'Customer Support',
+  'contact.title': 'Contact Us',
+  'contact.subtitle': 'Questions about sizing, Addis Ababa delivery, Store Pickup, regional shipping, or returns? Reach our support team directly.',
+  'contact.emailLabel': 'Email',
+  'contact.phoneLabel': 'Phone',
+  'contact.storeLabel': 'Flagship Store & Pickup',
+  'contact.sentTitle': 'Message Sent',
+  'contact.sendAnother': 'Send Another Message',
+  'contact.fullName': 'Full Name *',
+  'contact.emailField': 'Email *',
+  'contact.topic': 'Topic',
+  'contact.orderNumber': 'Order Number (Optional)',
+  'contact.message': 'Message *',
+  'contact.submit': 'Send Message',
+  'contact.sending': 'Sending...',
+  'contact.receivedToast': 'Message received. Our support team will reply shortly.',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;
@@ -795,6 +830,41 @@ const AM_MESSAGES: Record<TranslationKey, string> = {
   'footer.link.clubRewards': 'የክለብ ሽልማቶች',
   'footer.link.sustainability': 'ዘላቂነት',
   'footer.link.contact': 'ያግኙን',
+
+  // Ethiopia Delivery Zones & Club Points Redemption
+  'checkout.deliveryZonesSub': 'የአዲስ አበባ መላኪያ፣ የክልል መላኪያ ወይም ከቦሌ መድኃኔዓለም ነጻ መውሰጃ ይምረጡ።',
+  'checkout.freeOverPrefix': 'ነጻ ከ',
+  'checkout.pickupNoticeTitle': 'ነጻ ከመደብር መውሰጃ',
+  'checkout.pickupNoticeSub': 'የትዕዛዝ ቁጥርዎን ወይም ስልክ ቁጥርዎን ይዘው ይምጡ። በ2–4 ሰዓት ዝግጁ ይሆናል።',
+  'checkout.redeemPointsTitle': 'የSportify Club ነጥቦች',
+  'checkout.signInForPoints': 'ነጥብዎን ለቅናሽ ለመጠቀም ይግቡ (100 ነጥብ = $5 ቅናሽ)',
+  'checkout.useMaxPoints': 'ከፍተኛውን ተጠቀም',
+  'checkout.clubPointsDiscount': 'የClub ነጥቦች ቅናሽ',
+
+  // Password Reset Confirmation
+  'account.setNewPassword': 'አዲስ የይለፍ ቃል ያስገቡ',
+  'account.newPassword': 'አዲስ የይለፍ ቃል (ቢያንስ 8 ፊደላት)',
+  'account.confirmPassword': 'አዲሱን የይለፍ ቃል ያረጋግጡ',
+  'account.updatePassword': 'የይለፍ ቃል አዘምን',
+  'account.backToSignIn': 'ወደ መግቢያ ይመለሱ',
+
+  // Contact & Support Inbox
+  'contact.kicker': 'የደንበኞች ድጋፍ',
+  'contact.title': 'ያግኙን',
+  'contact.subtitle': 'ስለ ሳይዝ፣ የአዲስ አበባ መላኪያ፣ ከመደብር መውሰጃ፣ የክልል መላኪያ ወይም መመለሻ ጥያቄ አለዎት? ቡድናችንን በቀጥታ ያግኙ።',
+  'contact.emailLabel': 'ኢሜይል',
+  'contact.phoneLabel': 'ስልክ',
+  'contact.storeLabel': 'ዋና መደብር እና መውሰጃ',
+  'contact.sentTitle': 'መልዕክትዎ ተልኳል',
+  'contact.sendAnother': 'ሌላ መልዕክት ላክ',
+  'contact.fullName': 'ሙሉ ስም *',
+  'contact.emailField': 'ኢሜይል *',
+  'contact.topic': 'ርዕስ',
+  'contact.orderNumber': 'የትዕዛዝ ቁጥር (አማራጭ)',
+  'contact.message': 'መልዕክት *',
+  'contact.submit': 'መልዕክት ላክ',
+  'contact.sending': 'በመላክ ላይ...',
+  'contact.receivedToast': 'መልዕክትዎ ደርሶናል። የድጋፍ ቡድናችን በቅርቡ ይመልሳል።',
 };
 
 export function translate(lang: LanguageCode, key: TranslationKey): string {

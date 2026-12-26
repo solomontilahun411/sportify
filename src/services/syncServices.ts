@@ -1,4 +1,8 @@
 import type { StockAlertEntry } from '../utils/adminReportsAndFit';
+import type {
+  SupportMessageEntry,
+  SupportTicketStatus,
+} from '../utils/ethiopiaDeliveryAndClub';
 import type { ProductQuestion } from '../utils/productQaAndPayments';
 import type {
   GiftCard,
@@ -367,6 +371,88 @@ export const questionsSyncService = {
   async remove(id: string): Promise<boolean> {
     if (!isApiEnabled() || !/^\d+$/.test(id)) return false;
     await apiRequest(`/products/questions/${id}/`, { method: 'DELETE' });
+    return true;
+  },
+};
+
+interface ApiSupportMessage {
+  id: number;
+  name: string;
+  email: string;
+  topic: string;
+  order_number: string;
+  message: string;
+  status: SupportTicketStatus;
+  admin_reply: string;
+  replied_at: string | null;
+  created_at: string;
+}
+
+function mapApiSupport(m: ApiSupportMessage): SupportMessageEntry {
+  return {
+    id: String(m.id),
+    name: m.name,
+    email: m.email,
+    topic: m.topic,
+    orderNumber: m.order_number || undefined,
+    message: m.message,
+    status: m.status,
+    adminReply: m.admin_reply || undefined,
+    repliedAt: m.replied_at ? m.replied_at.slice(0, 10) : undefined,
+    createdAt: m.created_at.slice(0, 10),
+  };
+}
+
+export const supportSyncService = {
+  async list(): Promise<SupportMessageEntry[] | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<{ results: ApiSupportMessage[] } | ApiSupportMessage[]>(
+      '/accounts/support/'
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    return list.map(mapApiSupport);
+  },
+
+  async submit(input: {
+    name: string;
+    email: string;
+    topic: string;
+    orderNumber?: string;
+    message: string;
+  }): Promise<SupportMessageEntry | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<ApiSupportMessage>('/accounts/support/', {
+      method: 'POST',
+      auth: false,
+      body: {
+        name: input.name,
+        email: input.email,
+        topic: input.topic,
+        order_number: input.orderNumber ?? '',
+        message: input.message,
+      },
+    });
+    return mapApiSupport(data);
+  },
+
+  async update(
+    id: string,
+    patch: { status?: SupportTicketStatus; adminReply?: string }
+  ): Promise<SupportMessageEntry | null> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return null;
+    const body: Record<string, unknown> = {};
+    if (patch.status !== undefined) body.status = patch.status;
+    if (patch.adminReply !== undefined) body.admin_reply = patch.adminReply;
+    const data = await apiRequest<ApiSupportMessage>(`/accounts/support/${id}/`, {
+      method: 'PATCH',
+      body,
+    });
+    return mapApiSupport(data);
+  },
+
+  async remove(id: string): Promise<boolean> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return false;
+    await apiRequest(`/accounts/support/${id}/`, { method: 'DELETE' });
     return true;
   },
 };
