@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from accounts.models import UserProfile
 from carts.models import Cart, CartItem
 from categories.models import Category
 from products.models import Product, ProductVariant
@@ -372,7 +373,10 @@ class OrdersAPITests(APITestCase):
         self.assertEqual(replied.data["status"], "resolved")
 
     def test_redeem_club_points_enforces_balance_and_cap(self):
-        profile = self.user_a.profile
+        profile, _ = UserProfile.objects.get_or_create(
+            user=self.user_a,
+            defaults={"club_points": 500},
+        )
         profile.club_points = 500
         profile.save(update_fields=["club_points"])
 
