@@ -404,3 +404,108 @@ class OrdersAPITests(APITestCase):
         self.assertEqual(ok.data["remaining_points"], 300)
         self.assertEqual(Decimal(ok.data["discount_amount"]), Decimal("10.00"))
 
+    def test_customer_cancel_pending_order_restocks_and_blocks_other_users(self):
+        cart, _ = Cart.objects.get_or_create(user=self.user_a)
+        CartItem.objects.create(cart=cart, variant=self.variant, quantity=2)
+        self.client.force_authenticate(user=self.user_a)
+        created = self.client.post(
+            "/api/orders/",
+            {
+                "shipping_address": {"fullName": "Alex", "city": "Addis Ababa", "country": "Ethiopia"},
+                "delivery_method": "standard",
+                "delivery_zone": "store_pickup_bole",
+                "pickup_location": "SPORTIFY Flagship Store, Bole Medhanialem, Addis Ababa",
+                "payment_method": "telebirr",
+                "payment_reference": "TB12345678",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        order_id = created.data["id"]
+        self.assertEqual(created.data["delivery_zone"], "store_pickup_bole")
+        self.assertEqual(Decimal(created.data["shipping_cost"]), Decimal("0.00"))
+        self.assertEqual(created.data["payment_reference"], "TB12345678")
+
+        initial_stock = self.variant.stock
+        self.client.force_authenticate(user=self.user_b)
+        forbidden = self.client.post(f"/api/orders/{order_id}/cancel/")
+        self.assertEqual(forbidden.status_code, status.HTTP_404_NOT_FOUND)
+
+        self.client.force_authenticate(user=self.user_a)
+        cancelled = self.client.post(f"/api/orders/{order_id}/cancel/")
+        self.assertEqual(cancelled.status_code, status.HTTP_200_OK)
+        self.assertEqual(cancelled.data["status"], "cancelled")
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock, initial_stock + 2)
+
+        repeat = self.client.post(f"/api/orders/{order_id}/cancel/")
+        self.assertEqual(repeat.status_code, status.HTTP_400_BAD_REQUEST)
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock, initial_stock + 2)
+
+    def test_admin_verify_manual_payment_approve_and_reject(self):
+        cart, _ = Cart.objects.get_or_create(user=self.user_a)
+        CartItem.objects.create(cart=cart, variant=self.variant, quantity=1)
+        self.client.force_authenticate(user=self.user_a)
+        created = self.client.post(
+            "/api/orders/",
+            {
+                "shipping_address": {"fullName": "Alex", "city": "Adama", "country": "Ethiopia"},
+                "delivery_method": "express",
+                "delivery_zone": "regional_adama",
+                "payment_method": "cbe_birr",
+                "payment_reference": "FT99887766",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        order_id = created.data["id"]
+        self.assertEqual(Decimal(created.data["shipping_cost"]), Decimal("6.00"))
+
+        denied = self.client.post(
+            f"/api/orders/{order_id}/verify-payment/",
+            {"decision": "approve"},
+            format="json",
+        )
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.admin)
+        approved = self.client.post(
+            f"/api/orders/{order_id}/verify-payment/",
+            {"decision": "approve", "note": "Verified on CBE statement"},
+            format="json",
+        )
+        self.assertEqual(approved.status_code, status.HTTP_200_OK)
+        self.assertEqual(approved.data["payment_status"], "Verified")
+        self.assertEqual(approved.data["status"], "processing")
+
+        cart2, _ = Cart.objects.get_or_create(user=self.user_b)
+        CartItem.objects.create(cart=cart2, variant=self.variant, quantity=1)
+        self.client.force_authenticate(user=self.user_b)
+        created2 = self.client.post(
+            "/api/orders/",
+            {
+                "shipping_address": {"fullName": "B", "city": "Hawassa", "country": "Ethiopia"},
+                "delivery_method": "express",
+                "delivery_zone": "regional_major",
+                "payment_method": "telebirr",
+                "payment_reference": "TB00001111",
+            },
+            format="json",
+        )
+        order2_id = created2.data["id"]
+        stock_before_reject = self.variant.stock
+
+        self.client.force_authenticate(user=self.admin)
+        rejected = self.client.post(
+            f"/api/orders/{order2_id}/verify-payment/",
+            {"decision": "reject", "note": "Reference not found"},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, status.HTTP_200_OK)
+        self.assertEqual(rejected.data["payment_status"], "Rejected")
+        self.assertEqual(rejected.data["status"], "cancelled")
+        self.variant.refresh_from_db()
+        self.assertEqual(self.variant.stock, stock_before_reject + 1)
+
+

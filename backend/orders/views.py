@@ -12,7 +12,11 @@ from config.notifications import (
     send_return_status_notification,
 )
 from .models import GiftCard, GiftCardRedemption, Order, OrderItem, ReturnRequest
-from .services import create_order_from_cart
+from .services import (
+    cancel_order_with_restock,
+    create_order_from_cart,
+    restore_order_stock_locked,
+)
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -43,7 +47,21 @@ class OrderSerializer(serializers.ModelSerializer):
     class Meta:
         model = Order
         fields = "__all__"
-        read_only_fields = ("order_number", "subtotal", "discount", "shipping_cost", "total", "user")
+        read_only_fields = (
+            "order_number",
+            "subtotal",
+            "discount",
+            "points_redeemed",
+            "points_discount",
+            "shipping_cost",
+            "total",
+            "stock_restored",
+            "payment_method",
+            "payment_reference",
+            "payment_status",
+            "payment_note",
+            "user",
+        )
 
 
 class OrderViewSet(viewsets.ModelViewSet):
@@ -56,7 +74,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         return Order.objects.filter(user=user).prefetch_related("items")
 
     def get_permissions(self):
-        if self.action in ("update", "partial_update", "destroy"):
+        if self.action in ("update", "partial_update", "destroy", "verify_payment"):
             return [IsAdminRole()]
         return [permissions.IsAuthenticated()]
 
@@ -65,9 +83,67 @@ class OrderViewSet(viewsets.ModelViewSet):
             user=request.user,
             shipping_address=request.data.get("shipping_address", {}),
             delivery_method=request.data.get("delivery_method", "standard"),
+            delivery_zone=request.data.get("delivery_zone", ""),
+            pickup_location=request.data.get("pickup_location", ""),
+            payment_method=request.data.get("payment_method", ""),
+            payment_reference=request.data.get("payment_reference", ""),
             coupon_code=request.data.get("coupon_code", ""),
         )
         return Response(OrderSerializer(order).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"], url_path="cancel")
+    def cancel(self, request, pk=None):
+        order = self.get_object()
+        try:
+            updated = cancel_order_with_restock(order_id=order.pk)
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(OrderSerializer(updated).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="verify-payment")
+    def verify_payment(self, request, pk=None):
+        decision = str(request.data.get("decision", "")).strip().lower()
+        note = str(request.data.get("note", "")).strip()[:240]
+        if decision not in ("approve", "reject"):
+            return Response(
+                {"detail": "decision must be 'approve' or 'reject'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        from payments.models import Payment
+        from config.notifications import send_order_payment_verified_notification
+
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(pk=self.get_object().pk)
+            if decision == "approve":
+                if order.status == "cancelled":
+                    return Response(
+                        {"detail": "Cancelled orders cannot have payment approved."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                order.payment_status = "Verified"
+                order.payment_note = note
+                if order.status == "pending_payment":
+                    order.status = "processing"
+                order.save(update_fields=["payment_status", "payment_note", "status"])
+                Payment.objects.filter(order=order).update(status="succeeded")
+            else:
+                order.payment_status = "Rejected"
+                order.payment_note = note
+                if order.status == "pending_payment":
+                    order.status = "cancelled"
+                    order.save(update_fields=["payment_status", "payment_note", "status"])
+                    restore_order_stock_locked(order)
+                else:
+                    order.save(update_fields=["payment_status", "payment_note"])
+                Payment.objects.filter(order=order).update(status="failed")
+
+        send_order_payment_verified_notification(
+            order,
+            approved=(decision == "approve"),
+            note=note,
+        )
+        return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
 
 
 class ReturnRequestSerializer(serializers.ModelSerializer):

@@ -8,6 +8,7 @@ import {
   Copy,
   FileText,
   Gift,
+  MapPin,
   Package,
   RefreshCcw,
   Search,
@@ -24,7 +25,9 @@ import { useStore } from '../context/StoreContext';
 import { isApiEnabled } from '../services/api';
 import { orderService } from '../services/orderService';
 import type { Order } from '../types/store';
+import { canCustomerCancelOrder, getOrderDeliverySummary } from '../utils/orderActions';
 import { getOrderTrackingState } from '../utils/orderAndCurrency';
+import { getPaymentDisplayLabel } from '../utils/productQaAndPayments';
 import {
   isOrderEligibleForReturn,
   loadReturnRequests,
@@ -33,14 +36,15 @@ import {
 } from '../utils/returnsAndGiftCards';
 
 export const OrdersPage: React.FC = () => {
-  const { orders, addToast } = useStore();
+  const { orders, cancelOrder, addToast } = useStore();
   const { user } = useAuth();
   const { formatPrice } = useCurrency();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [lookupId, setLookupId] = useState('');
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [returnOrder, setReturnOrder] = useState<Order | null>(null);
+  const [confirmCancelId, setConfirmCancelId] = useState<string | null>(null);
   const [returnRequests, setReturnRequests] = useState<ReturnRequest[]>(() => loadReturnRequests());
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [chapaVerifyState, setChapaVerifyState] = useState<{
@@ -262,7 +266,9 @@ export const OrdersPage: React.FC = () => {
                 status: order.status,
                 deliveryMethod: order.deliveryMethod,
               });
+              const deliverySummary = getOrderDeliverySummary(order, language);
               const isCopied = copiedId === order.id;
+              const isCancellingThis = confirmCancelId === order.id;
 
               return (
                 <article key={order.id} className="border border-[#E5E5E5] bg-white p-5 sm:p-6">
@@ -304,14 +310,65 @@ export const OrdersPage: React.FC = () => {
                           </button>
                         </span>
                         <span className="hidden sm:inline" aria-hidden="true">·</span>
-                        <span>{order.paymentStatus}</span>
+                        <span
+                          className={
+                            order.paymentStatus === 'Rejected'
+                              ? 'text-red-600 font-semibold'
+                              : order.paymentStatus === 'Verified'
+                                ? 'text-[#467867] font-semibold'
+                                : ''
+                          }
+                        >
+                          {getPaymentDisplayLabel(order.paymentMethod)} — {order.paymentStatus}
+                        </span>
+                        {order.paymentReference && (
+                          <>
+                            <span className="hidden sm:inline" aria-hidden="true">·</span>
+                            <span className="font-mono text-black">
+                              {t('orders.paymentRef')} {order.paymentReference}
+                            </span>
+                          </>
+                        )}
                       </div>
+                      {order.paymentNote && (
+                        <p className="mt-1 text-xs text-[#666666] italic">“{order.paymentNote}”</p>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                       <div className="text-right tabular-nums mr-1">
                         <p className="text-xs text-[#767677] uppercase">{t('orders.total')}</p>
                         <p className="text-lg font-bold text-black">{formatPrice(order.total)}</p>
                       </div>
+                      {canCustomerCancelOrder(order) &&
+                        (isCancellingThis ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                cancelOrder(order.id);
+                                setConfirmCancelId(null);
+                              }}
+                              className="inline-flex h-9 items-center bg-red-600 px-3 text-xs font-bold uppercase tracking-wider text-white hover:bg-red-700 cursor-pointer whitespace-nowrap"
+                            >
+                              {t('orders.confirmCancel')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmCancelId(null)}
+                              className="inline-flex h-9 items-center border border-[#D4D4D4] bg-white px-2.5 text-xs font-semibold text-[#555555] hover:border-black cursor-pointer whitespace-nowrap"
+                            >
+                              {t('orders.keepOrder')}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmCancelId(order.id)}
+                            className="inline-flex h-9 items-center gap-1 border border-red-300 bg-white px-3 text-xs font-bold uppercase tracking-wider text-red-700 hover:bg-red-50 transition-colors cursor-pointer whitespace-nowrap"
+                          >
+                            {t('orders.cancelOrder')}
+                          </button>
+                        ))}
                       {isOrderEligibleForReturn(order) && (
                         <button
                           type="button"
@@ -480,19 +537,44 @@ export const OrdersPage: React.FC = () => {
                     ))}
                   </ul>
 
-                  <div className="mt-4 flex flex-col gap-3 border-t border-[#EFEFEF] pt-4 text-xs text-[#555555] sm:flex-row sm:items-center sm:justify-between">
-                    <p>
-                      {t('orders.shippingTo')}{' '}
-                      <span className="font-medium text-black">
-                        {order.shippingAddress.fullName}, {order.shippingAddress.city},{' '}
-                        {order.shippingAddress.state} {order.shippingAddress.postalCode}
-                      </span>
-                    </p>
+                  <div className="mt-4 flex flex-col gap-3 border-t border-[#EFEFEF] pt-4 text-xs text-[#555555] sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-1">
+                      <p className="flex flex-wrap items-center gap-1.5 text-black font-medium">
+                        <MapPin className="h-3.5 w-3.5 text-[#467867] shrink-0" />
+                        <span>{deliverySummary.label}</span>
+                        {deliverySummary.eta && (
+                          <span className="text-[#666666] font-normal">· {deliverySummary.eta}</span>
+                        )}
+                      </p>
+                      <p>
+                        {deliverySummary.isPickup ? (
+                          <>
+                            {t('orders.pickupAt')}{' '}
+                            <span className="font-medium text-black">
+                              {deliverySummary.pickupAddress}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            {t('orders.shippingTo')}{' '}
+                            <span className="font-medium text-black">
+                              {order.shippingAddress.fullName}, {order.shippingAddress.city},{' '}
+                              {order.shippingAddress.state} {order.shippingAddress.postalCode}
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
                     <div className="flex flex-wrap items-center gap-4 tabular-nums">
                       <span>{t('orders.subtotal')} {formatPrice(order.subtotal)}</span>
                       {order.discount > 0 && (
                         <span className="text-[#467867] font-medium">
                           {t('orders.discount')} -{formatPrice(order.discount)}
+                        </span>
+                      )}
+                      {order.pointsDiscount && order.pointsDiscount > 0 && (
+                        <span className="text-[#467867] font-medium">
+                          {t('checkout.clubPointsDiscount')} ({order.pointsRedeemed} pts) -{formatPrice(order.pointsDiscount)}
                         </span>
                       )}
                       {order.giftCardApplied && order.giftCardApplied > 0 && (

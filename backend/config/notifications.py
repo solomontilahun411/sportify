@@ -163,3 +163,45 @@ def send_support_reply_notification(support_msg) -> dict:
         "email": _send_email_safe(subject, body, support_msg.email),
         "sms": False,
     }
+
+
+def send_order_payment_verified_notification(order, approved: bool, note: str = "") -> dict:
+    outcome = "Payment Verified" if approved else "Payment Rejected"
+    subject = f"SPORTIFY {outcome} — {order.order_number}"
+    note_line = f"\nNote: {note}\n" if note else "\n"
+    detail = (
+        "Your order is now being prepared for dispatch or pickup."
+        if approved
+        else "Please review your transaction reference or contact support to reorder."
+    )
+    body = (
+        f"Hi {order.customer_name},\n\n"
+        f"{outcome} for order {order.order_number} (${order.total:.2f})."
+        f"{note_line}\n{detail}\n\n"
+        "Thank you for shopping with SPORTIFY."
+    )
+    sms_text = (
+        f"SPORTIFY: {outcome} for order {order.order_number}. "
+        f"Status: {order.get_status_display()}."
+    )
+    return {
+        "email": _send_email_safe(subject, body, order.customer_email),
+        "sms": _send_sms_safe(_order_phone(order), sms_text),
+    }
+
+
+def send_order_cancelled_notification(order) -> dict:
+    subject = f"SPORTIFY Order Cancelled — {order.order_number}"
+    body = (
+        f"Hi {order.customer_name},\n\n"
+        f"Your order {order.order_number} has been cancelled and reserved items have been returned to stock.\n\n"
+        "If you already sent a payment, please contact support@sportify.store with your reference number."
+    )
+    return {
+        "email": _send_email_safe(subject, body, order.customer_email),
+        "sms": _send_sms_safe(
+            _order_phone(order),
+            f"SPORTIFY: Order {order.order_number} has been cancelled.",
+        ),
+    }
+

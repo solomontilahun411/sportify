@@ -131,7 +131,12 @@ export interface Order {
     | 'chapa_telebirr'
     | 'cod';
   paymentReference?: string;
-  paymentStatus: 'Awaiting Provider Verification' | 'Cash on Delivery Pending' | 'Verified';
+  paymentStatus:
+    | 'Awaiting Provider Verification'
+    | 'Cash on Delivery Pending'
+    | 'Verified'
+    | 'Rejected';
+  paymentNote?: string;
   status: OrderStatus;
   items: OrderItem[];
   subtotal: number;

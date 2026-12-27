@@ -457,6 +457,13 @@ const EN_MESSAGES = {
   'contact.submit': 'Send Message',
   'contact.sending': 'Sending...',
   'contact.receivedToast': 'Message received. Our support team will reply shortly.',
+
+  // Order Cancel & Delivery Details
+  'orders.cancelOrder': 'Cancel Order',
+  'orders.confirmCancel': 'Confirm Cancel',
+  'orders.keepOrder': 'Keep',
+  'orders.pickupAt': 'Pickup at:',
+  'orders.paymentRef': 'Ref:',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;
@@ -865,6 +872,13 @@ const AM_MESSAGES: Record<TranslationKey, string> = {
   'contact.submit': 'መልዕክት ላክ',
   'contact.sending': 'በመላክ ላይ...',
   'contact.receivedToast': 'መልዕክትዎ ደርሶናል። የድጋፍ ቡድናችን በቅርቡ ይመልሳል።',
+
+  // Order Cancel & Delivery Details
+  'orders.cancelOrder': 'ትዕዛዝ ሰርዝ',
+  'orders.confirmCancel': 'መሰረዙን አረጋግጥ',
+  'orders.keepOrder': 'ተወው',
+  'orders.pickupAt': 'መውሰጃ ቦታ:',
+  'orders.paymentRef': 'ማጣቀሻ:',
 };
 
 export function translate(lang: LanguageCode, key: TranslationKey): string {

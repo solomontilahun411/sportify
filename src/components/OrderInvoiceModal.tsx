@@ -2,18 +2,13 @@ import React, { useEffect } from 'react';
 import { Printer, X } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 import type { Order } from '../types/store';
+import { getOrderDeliverySummary } from '../utils/orderActions';
 import { getPaymentDisplayLabel } from '../utils/productQaAndPayments';
 
 interface OrderInvoiceModalProps {
   order: Order | null;
   onClose: () => void;
 }
-
-const DELIVERY_LABELS: Record<Order['deliveryMethod'], string> = {
-  standard: 'Standard Ground Shipping',
-  express: 'Express Air Delivery (2–3 Days)',
-  'next-day': 'Next-Day Priority Courier',
-};
 
 const PAYMENT_LABELS: Record<Order['paymentMethod'], string> = {
   stripe_sandbox: getPaymentDisplayLabel('stripe_sandbox'),
@@ -36,6 +31,8 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({ order, onC
   }, [order, onClose]);
 
   if (!order) return null;
+
+  const deliverySummary = getOrderDeliverySummary(order, 'en');
 
   const handlePrint = () => {
     window.print();
@@ -126,24 +123,49 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({ order, onC
               <p className="font-bold uppercase tracking-wider text-[#666666] mb-1.5">
                 Fulfillment
               </p>
-              <p className="font-semibold text-black">{DELIVERY_LABELS[order.deliveryMethod]}</p>
+              <p className="font-semibold text-black">{deliverySummary.label}</p>
+              {deliverySummary.isPickup && deliverySummary.pickupAddress && (
+                <p className="mt-0.5 text-[#467867]">{deliverySummary.pickupAddress}</p>
+              )}
+              {deliverySummary.eta && (
+                <p className="mt-0.5 text-[#666666]">ETA: {deliverySummary.eta}</p>
+              )}
               <p className="mt-1 text-[#444444] tabular-nums">
                 Tracking: <span className="font-semibold text-black">{order.trackingNumber}</span>
               </p>
               <p className="mt-1 text-[#444444]">
                 Status:{' '}
-                <span className="font-semibold text-[#467867] uppercase">{order.status}</span>
+                <span
+                  className={`font-semibold uppercase ${
+                    order.status === 'Cancelled' ? 'text-red-600' : 'text-[#467867]'
+                  }`}
+                >
+                  {order.status}
+                </span>
               </p>
             </div>
 
             <div>
               <p className="font-bold uppercase tracking-wider text-[#666666] mb-1.5">Payment</p>
               <p className="font-semibold text-black">{PAYMENT_LABELS[order.paymentMethod]}</p>
-              <p className="mt-1 text-[#444444]">{order.paymentStatus}</p>
+              <p
+                className={`mt-1 ${
+                  order.paymentStatus === 'Rejected'
+                    ? 'text-red-600 font-semibold'
+                    : order.paymentStatus === 'Verified'
+                      ? 'text-[#467867] font-semibold'
+                      : 'text-[#444444]'
+                }`}
+              >
+                {order.paymentStatus}
+              </p>
               {order.paymentReference && (
                 <p className="mt-1 text-[#444444] font-mono text-[11px]">
                   Ref: <span className="font-semibold text-black">{order.paymentReference}</span>
                 </p>
+              )}
+              {order.paymentNote && (
+                <p className="mt-1 text-[#666666] italic">“{order.paymentNote}”</p>
               )}
               {order.couponCode && (
                 <p className="mt-1 text-[#444444]">
@@ -194,6 +216,18 @@ export const OrderInvoiceModal: React.FC<OrderInvoiceModalProps> = ({ order, onC
                 <div className="flex justify-between text-[#467867] font-medium">
                   <dt>Discount{order.couponCode ? ` (${order.couponCode})` : ''}</dt>
                   <dd>-${order.discount.toFixed(2)}</dd>
+                </div>
+              )}
+              {order.pointsDiscount && order.pointsDiscount > 0 && (
+                <div className="flex justify-between text-[#467867] font-medium">
+                  <dt>Club Points ({order.pointsRedeemed} pts)</dt>
+                  <dd>-${order.pointsDiscount.toFixed(2)}</dd>
+                </div>
+              )}
+              {order.giftCardApplied && order.giftCardApplied > 0 && (
+                <div className="flex justify-between text-[#467867] font-medium">
+                  <dt>Gift Card{order.giftCardCode ? ` (${order.giftCardCode})` : ''}</dt>
+                  <dd>-${order.giftCardApplied.toFixed(2)}</dd>
                 </div>
               )}
               <div className="flex justify-between text-[#555555]">

@@ -105,6 +105,10 @@ def submit_manual_payment_reference(request):
             "status": "pending",
         },
     )
+    order.payment_method = provider
+    order.payment_reference = reference
+    order.payment_status = "Awaiting Provider Verification"
+    order.save(update_fields=["payment_method", "payment_reference", "payment_status"])
     return Response(
         {
             "order_number": order.order_number,

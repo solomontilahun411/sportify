@@ -9,6 +9,10 @@ import { reviewService } from '../services/reviewService';
 import type { Coupon, Order, OrderStatus, Product, Review, ToastMessage } from '../types/store';
 import { isNumericApiId, mapApiCoupon } from '../utils/apiMappers';
 import {
+  applyPaymentVerificationLocally,
+  cancelOrderLocally,
+} from '../utils/orderActions';
+import {
   adjustStockQuantity,
   computeProductRating,
   mergeSeedProducts,
@@ -34,6 +38,8 @@ interface StoreContextValue {
   createOrder: (order: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => Order;
   createOrderAsync: (order: Omit<Order, 'id' | 'createdAt' | 'trackingNumber'>) => Promise<Order>;
   updateOrderStatus: (id: string, status: OrderStatus) => void;
+  cancelOrder: (id: string) => { ok: boolean; message: string };
+  verifyOrderPayment: (id: string, decision: 'approve' | 'reject', note?: string) => void;
   addReview: (review: Omit<Review, 'id' | 'createdAt' | 'verified'>) => Review;
   addReviewAsync: (review: Omit<Review, 'id' | 'createdAt' | 'verified'>) => Promise<Review>;
   toggleReviewStatus: (id: string) => void;
@@ -342,6 +348,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           const apiOrder = await orderService.createFromCart({
             shippingAddress: orderData.shippingAddress,
             deliveryMethod: orderData.deliveryMethod,
+            deliveryZone: orderData.deliveryZone,
+            pickupLocation: orderData.pickupLocation,
+            paymentMethod: orderData.paymentMethod,
+            paymentReference: orderData.paymentReference,
             couponCode: orderData.couponCode,
           });
           setOrders((prev) => [apiOrder, ...prev]);
@@ -366,6 +376,61 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       addToast(`Order ${id} marked as ${status}`);
     },
     [addToast]
+  );
+
+  const cancelOrder = useCallback(
+    (id: string): { ok: boolean; message: string } => {
+      const result = cancelOrderLocally(orders, products, id);
+      if (!result.ok) {
+        const msg =
+          result.reason === 'not_found'
+            ? 'Order not found.'
+            : 'Only Pending Payment or Processing orders can be cancelled.';
+        addToast(msg, 'error');
+        return { ok: false, message: msg };
+      }
+      setOrders(result.orders);
+      setProducts(result.products);
+      if (isApiEnabled() && getAccessToken() && /^\d+$/.test(id)) {
+        orderService.cancelOrder(Number(id)).catch(() => {
+          addToast('Could not sync cancellation with server', 'error');
+        });
+      }
+      addToast(`Order ${id} cancelled and items returned to stock.`, 'info');
+      return { ok: true, message: `Order ${id} cancelled.` };
+    },
+    [addToast, orders, products]
+  );
+
+  const verifyOrderPayment = useCallback(
+    (id: string, decision: 'approve' | 'reject', note?: string) => {
+      const result = applyPaymentVerificationLocally(orders, products, id, decision, note);
+      if (!result.ok) {
+        addToast(
+          result.reason === 'cancelled'
+            ? 'Cancelled orders cannot have payment approved.'
+            : 'Order not found.',
+          'error'
+        );
+        return;
+      }
+      setOrders(result.orders);
+      if (result.restocked) {
+        setProducts(result.products);
+      }
+      if (isApiEnabled() && getAccessToken() && /^\d+$/.test(id)) {
+        orderService.verifyPayment(Number(id), decision, note).catch(() => {
+          addToast('Could not sync payment verification with server', 'error');
+        });
+      }
+      addToast(
+        decision === 'approve'
+          ? `Payment verified for ${id} — moved to Processing.`
+          : `Payment rejected for ${id}${result.restocked ? ' — cancelled & restocked' : ''}.`,
+        decision === 'approve' ? 'success' : 'info'
+      );
+    },
+    [addToast, orders, products]
   );
 
   const addReview = useCallback(
@@ -597,6 +662,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         createOrder,
         createOrderAsync,
         updateOrderStatus,
+        cancelOrder,
+        verifyOrderPayment,
         addReview,
         addReviewAsync,
         toggleReviewStatus,

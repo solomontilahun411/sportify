@@ -50,8 +50,17 @@ type AdminTab =
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, allUsers, login } = useAuth();
-  const { products, orders, coupons, reviews, addProduct, updateProduct, deleteProduct, updateOrderStatus } =
-    useStore();
+  const {
+    products,
+    orders,
+    coupons,
+    reviews,
+    addProduct,
+    updateProduct,
+    deleteProduct,
+    updateOrderStatus,
+    verifyOrderPayment,
+  } = useStore();
 
   const [tab, setTab] = useState<AdminTab>('overview');
   const [openReturnsCount, setOpenReturnsCount] = useState(
@@ -196,6 +205,7 @@ export const AdminDashboardPage: React.FC = () => {
           <OrdersTab
             orders={orders}
             onUpdateStatus={(orderId, status: OrderStatus) => updateOrderStatus(orderId, status)}
+            onVerifyPayment={verifyOrderPayment}
             onOpenInvoice={(order) => setInvoiceOrder(order)}
           />
         )}

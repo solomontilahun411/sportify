@@ -15,10 +15,18 @@ interface ApiOrder {
   customer_name: string;
   shipping_address: Order['shippingAddress'];
   delivery_method: Order['deliveryMethod'];
+  delivery_zone?: string;
+  pickup_location?: string;
+  payment_method?: string;
+  payment_reference?: string;
+  payment_status?: string;
+  payment_note?: string;
   status: string;
   coupon_code: string;
   subtotal: string;
   discount: string;
+  points_redeemed?: number;
+  points_discount?: string;
   shipping_cost: string;
   total: string;
   tracking_number: string;
@@ -42,16 +50,41 @@ const STATUS_TO_API: Record<OrderStatus, string> = {
   Cancelled: 'cancelled',
 };
 
+const VALID_PAYMENT_METHODS = new Set<Order['paymentMethod']>([
+  'stripe_sandbox',
+  'paypal',
+  'chapa',
+  'telebirr',
+  'cbe_birr',
+  'chapa_telebirr',
+  'cod',
+]);
+
+function mapPaymentStatus(raw: string | undefined, status: string): Order['paymentStatus'] {
+  if (raw === 'Verified' || raw === 'Rejected' || raw === 'Cash on Delivery Pending') {
+    return raw;
+  }
+  if (raw === 'Awaiting Provider Verification') return raw;
+  return status === 'pending_payment' ? 'Awaiting Provider Verification' : 'Verified';
+}
+
 function mapApiOrder(o: ApiOrder): Order {
+  const methodCandidate = o.payment_method as Order['paymentMethod'] | undefined;
   return {
     id: o.order_number,
     customerEmail: o.customer_email,
     customerName: o.customer_name,
     shippingAddress: o.shipping_address,
     deliveryMethod: o.delivery_method,
-    paymentMethod: 'stripe_sandbox',
-    paymentStatus:
-      o.status === 'pending_payment' ? 'Awaiting Provider Verification' : 'Verified',
+    deliveryZone: o.delivery_zone || undefined,
+    pickupLocation: o.pickup_location || undefined,
+    paymentMethod:
+      methodCandidate && VALID_PAYMENT_METHODS.has(methodCandidate)
+        ? methodCandidate
+        : 'stripe_sandbox',
+    paymentReference: o.payment_reference || undefined,
+    paymentStatus: mapPaymentStatus(o.payment_status, o.status),
+    paymentNote: o.payment_note || undefined,
     status: STATUS_TO_UI[o.status] ?? 'Processing',
     items: o.items.map((item) => ({
       productId: String(item.id),
@@ -64,6 +97,9 @@ function mapApiOrder(o: ApiOrder): Order {
     })),
     subtotal: Number(o.subtotal),
     discount: Number(o.discount),
+    pointsRedeemed: o.points_redeemed && o.points_redeemed > 0 ? o.points_redeemed : undefined,
+    pointsDiscount:
+      o.points_discount && Number(o.points_discount) > 0 ? Number(o.points_discount) : undefined,
     shipping: Number(o.shipping_cost),
     total: Number(o.total),
     couponCode: o.coupon_code || undefined,
@@ -82,6 +118,10 @@ export const orderService = {
   async createFromCart(payload: {
     shippingAddress: Order['shippingAddress'];
     deliveryMethod: Order['deliveryMethod'];
+    deliveryZone?: string;
+    pickupLocation?: string;
+    paymentMethod?: Order['paymentMethod'];
+    paymentReference?: string;
     couponCode?: string;
   }): Promise<Order> {
     const data = await apiRequest<ApiOrder>('/orders/', {
@@ -89,6 +129,10 @@ export const orderService = {
       body: {
         shipping_address: payload.shippingAddress,
         delivery_method: payload.deliveryMethod,
+        delivery_zone: payload.deliveryZone ?? '',
+        pickup_location: payload.pickupLocation ?? '',
+        payment_method: payload.paymentMethod ?? '',
+        payment_reference: payload.paymentReference ?? '',
         coupon_code: payload.couponCode ?? '',
       },
     });
@@ -99,6 +143,25 @@ export const orderService = {
     const data = await apiRequest<ApiOrder>(`/orders/${orderId}/`, {
       method: 'PATCH',
       body: { status: STATUS_TO_API[status] },
+    });
+    return mapApiOrder(data);
+  },
+
+  async cancelOrder(orderId: number): Promise<Order> {
+    const data = await apiRequest<ApiOrder>(`/orders/${orderId}/cancel/`, {
+      method: 'POST',
+    });
+    return mapApiOrder(data);
+  },
+
+  async verifyPayment(
+    orderId: number,
+    decision: 'approve' | 'reject',
+    note?: string
+  ): Promise<Order> {
+    const data = await apiRequest<ApiOrder>(`/orders/${orderId}/verify-payment/`, {
+      method: 'POST',
+      body: { decision, note: note ?? '' },
     });
     return mapApiOrder(data);
   },

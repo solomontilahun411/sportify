@@ -18,12 +18,23 @@ class Order(models.Model):
     customer_name = models.CharField(max_length=120)
     shipping_address = models.JSONField()
     delivery_method = models.CharField(max_length=24, default="standard")
+    delivery_zone = models.CharField(max_length=40, blank=True, default="")
+    pickup_location = models.CharField(max_length=200, blank=True, default="")
+    payment_method = models.CharField(max_length=32, blank=True, default="")
+    payment_reference = models.CharField(max_length=80, blank=True, default="")
+    payment_status = models.CharField(
+        max_length=48, blank=True, default="Awaiting Provider Verification"
+    )
+    payment_note = models.CharField(max_length=240, blank=True, default="")
     status = models.CharField(max_length=24, choices=STATUS_CHOICES, default="pending_payment")
     coupon_code = models.CharField(max_length=40, blank=True)
     subtotal = models.DecimalField(max_digits=10, decimal_places=2)
     discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    points_redeemed = models.PositiveIntegerField(default=0)
+    points_discount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     shipping_cost = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=10, decimal_places=2)
+    stock_restored = models.BooleanField(default=False)
     tracking_number = models.CharField(max_length=48, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
