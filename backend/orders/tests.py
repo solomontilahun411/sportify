@@ -406,7 +406,7 @@ class OrdersAPITests(APITestCase):
 
     def test_customer_cancel_pending_order_restocks_and_blocks_other_users(self):
         cart, _ = Cart.objects.get_or_create(user=self.user_a)
-        CartItem.objects.create(cart=cart, variant=self.variant, quantity=2)
+        CartItem.objects.update_or_create(cart=cart, variant=self.variant, defaults={"quantity": 2})
         self.client.force_authenticate(user=self.user_a)
         created = self.client.post(
             "/api/orders/",
@@ -445,7 +445,7 @@ class OrdersAPITests(APITestCase):
 
     def test_admin_verify_manual_payment_approve_and_reject(self):
         cart, _ = Cart.objects.get_or_create(user=self.user_a)
-        CartItem.objects.create(cart=cart, variant=self.variant, quantity=1)
+        CartItem.objects.update_or_create(cart=cart, variant=self.variant, defaults={"quantity": 1})
         self.client.force_authenticate(user=self.user_a)
         created = self.client.post(
             "/api/orders/",
@@ -480,7 +480,7 @@ class OrdersAPITests(APITestCase):
         self.assertEqual(approved.data["status"], "processing")
 
         cart2, _ = Cart.objects.get_or_create(user=self.user_b)
-        CartItem.objects.create(cart=cart2, variant=self.variant, quantity=1)
+        CartItem.objects.update_or_create(cart=cart2, variant=self.variant, defaults={"quantity": 1})
         self.client.force_authenticate(user=self.user_b)
         created2 = self.client.post(
             "/api/orders/",
