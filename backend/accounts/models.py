@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
@@ -79,8 +80,12 @@ class SupportMessage(models.Model):
 
 
 class StoreSettings(models.Model):
-    usd_to_etb_rate = models.DecimalField(max_digits=10, decimal_places=2, default=128)
-    usd_to_eur_rate = models.DecimalField(max_digits=10, decimal_places=4, default=0.92)
+    usd_to_etb_rate = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("128.00")
+    )
+    usd_to_eur_rate = models.DecimalField(
+        max_digits=10, decimal_places=4, default=Decimal("0.9200")
+    )
     telebirr_name = models.CharField(max_length=120, default="SPORTIFY Athletics")
     telebirr_phone = models.CharField(max_length=40, default="+251 911 234 567")
     cbe_account_name = models.CharField(max_length=120, default="SPORTIFY Athletics PLC")
@@ -94,7 +99,7 @@ class StoreSettings(models.Model):
         default="Mon–Sat 9:00 AM – 8:00 PM · Sun 11:00 AM – 6:00 PM",
     )
     free_shipping_threshold_usd = models.DecimalField(
-        max_digits=10, decimal_places=2, default=100
+        max_digits=10, decimal_places=2, default=Decimal("100.00")
     )
     updated_at = models.DateTimeField(auto_now=True)
 
