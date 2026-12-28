@@ -13,6 +13,8 @@ import {
   RefreshCcw,
   Gift,
   Inbox,
+  Mail,
+  Settings,
 } from 'lucide-react';
 import { AnalyticsTab } from '../components/admin/AnalyticsTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
@@ -25,6 +27,8 @@ import { ProductsTab } from '../components/admin/ProductsTab';
 import { QuestionsTab } from '../components/admin/QuestionsTab';
 import { ReturnsTab } from '../components/admin/ReturnsTab';
 import { ReviewsTab } from '../components/admin/ReviewsTab';
+import { SettingsTab } from '../components/admin/SettingsTab';
+import { SubscribersTab } from '../components/admin/SubscribersTab';
 import { SupportTab } from '../components/admin/SupportTab';
 import { OrderInvoiceModal } from '../components/OrderInvoiceModal';
 import { useAuth } from '../context/AuthContext';
@@ -34,6 +38,7 @@ import { buildOrdersCsv, downloadCsvFile } from '../utils/adminReportsAndFit';
 import { loadSupportMessages } from '../utils/ethiopiaDeliveryAndClub';
 import { loadReturnRequests } from '../utils/returnsAndGiftCards';
 import { LOW_STOCK_THRESHOLD } from '../utils/storeLogic';
+import { loadSubscribers } from '../utils/storeSettingsAndNewsletter';
 
 type AdminTab =
   | 'overview'
@@ -46,7 +51,9 @@ type AdminTab =
   | 'reviews'
   | 'qa'
   | 'support'
-  | 'customers';
+  | 'subscribers'
+  | 'customers'
+  | 'settings';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user, allUsers, login } = useAuth();
@@ -68,6 +75,9 @@ export const AdminDashboardPage: React.FC = () => {
   );
   const [openSupportCount, setOpenSupportCount] = useState(
     () => loadSupportMessages().filter((m) => m.status !== 'resolved').length
+  );
+  const [activeSubscribersCount, setActiveSubscribersCount] = useState(
+    () => loadSubscribers().filter((s) => s.isActive).length
   );
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
 
@@ -165,7 +175,16 @@ export const AdminDashboardPage: React.FC = () => {
               label: openSupportCount > 0 ? `Support (${openSupportCount})` : 'Support',
               icon: Inbox,
             },
+            {
+              id: 'subscribers',
+              label:
+                activeSubscribersCount > 0
+                  ? `Subscribers (${activeSubscribersCount})`
+                  : 'Subscribers',
+              icon: Mail,
+            },
             { id: 'customers', label: `Customers (${allUsers.length})`, icon: Users },
+            { id: 'settings', label: 'Settings', icon: Settings },
           ] as { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[]
         ).map((t) => {
           const Icon = t.icon;
@@ -224,6 +243,8 @@ export const AdminDashboardPage: React.FC = () => {
 
         {tab === 'support' && <SupportTab onCountChange={setOpenSupportCount} />}
 
+        {tab === 'subscribers' && <SubscribersTab onCountChange={setActiveSubscribersCount} />}
+
         {tab === 'customers' && (
           <CustomersTab
             users={allUsers}
@@ -231,6 +252,8 @@ export const AdminDashboardPage: React.FC = () => {
             onOpenInvoice={(order) => setInvoiceOrder(order)}
           />
         )}
+
+        {tab === 'settings' && <SettingsTab />}
       </div>
 
       </main>

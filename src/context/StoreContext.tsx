@@ -6,6 +6,7 @@ import { inventoryService } from '../services/inventoryService';
 import { orderService } from '../services/orderService';
 import { productService } from '../services/productService';
 import { reviewService } from '../services/reviewService';
+import { newsletterSyncService } from '../services/syncServices';
 import type { Coupon, Order, OrderStatus, Product, Review, ToastMessage } from '../types/store';
 import { isNumericApiId, mapApiCoupon } from '../utils/apiMappers';
 import {
@@ -18,6 +19,11 @@ import {
   mergeSeedProducts,
   normalizeCouponCode,
 } from '../utils/storeLogic';
+import {
+  loadSubscribers,
+  saveSubscribers,
+  upsertSubscriber,
+} from '../utils/storeSettingsAndNewsletter';
 
 interface StoreContextValue {
   products: Product[];
@@ -626,19 +632,25 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   const subscribeNewsletter = useCallback(
     (rawEmail: string) => {
-      const email = rawEmail.trim().toLowerCase();
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        return { ok: false, message: 'Please enter a valid email address.' };
+      const existing = loadSubscribers();
+      const result = upsertSubscriber(existing, rawEmail, 'footer');
+      if (!result.ok) {
+        return { ok: false, message: result.error };
       }
-      if (newsletterEmails.includes(email)) {
+      saveSubscribers(result.entries);
+      setNewsletterEmails(result.entries.filter((e) => e.isActive).map((e) => e.email));
+
+      if (isApiEnabled()) {
+        void newsletterSyncService.subscribe(result.added.email, 'footer').catch(() => undefined);
+      }
+
+      if (result.duplicate) {
         return { ok: true, message: 'You are already subscribed to SPORTIFY Club updates.' };
       }
-      setNewsletterEmails((prev) => [email, ...prev]);
       addToast('Welcome to SPORTIFY Club');
       return { ok: true, message: 'Subscribed! Welcome to SPORTIFY Club updates and early drops.' };
     },
-    [addToast, newsletterEmails]
+    [addToast]
   );
 
   return (

@@ -57,7 +57,7 @@ import {
 
 export const CheckoutPage: React.FC = () => {
   const { user, addAddress, awardClubPoints, deductClubPoints } = useAuth();
-  const { formatPrice } = useCurrency();
+  const { formatPrice, storeSettings } = useCurrency();
   const { t, language } = useLanguage();
   const {
     items,
@@ -118,8 +118,14 @@ export const CheckoutPage: React.FC = () => {
   const activeZone = useMemo(() => getDeliveryZoneById(selectedZoneId), [selectedZoneId]);
   const zoneShipping = useMemo(
     () =>
-      coupon?.type === 'shipping' ? 0 : calculateZoneShippingFee(selectedZoneId, netSubtotal),
-    [coupon?.type, netSubtotal, selectedZoneId]
+      coupon?.type === 'shipping'
+        ? 0
+        : calculateZoneShippingFee(
+            selectedZoneId,
+            netSubtotal,
+            storeSettings.freeShippingThresholdUsd
+          ),
+    [coupon?.type, netSubtotal, selectedZoneId, storeSettings.freeShippingThresholdUsd]
   );
   const totalWithZone = Math.max(0, Math.round((netSubtotal + zoneShipping) * 100) / 100);
 
@@ -339,7 +345,7 @@ export const CheckoutPage: React.FC = () => {
     e.preventDefault();
     if (submitting) return;
     const effectiveStreet = activeZone.isPickup
-      ? street.trim() || activeZone.pickupAddress || 'Bole Medhanialem Flagship Store'
+      ? street.trim() || storeSettings.pickupAddress
       : street.trim();
     const effectiveCity = activeZone.isPickup ? city.trim() || 'Addis Ababa' : city.trim();
     const effectivePostal = activeZone.isPickup ? postalCode.trim() || '1000' : postalCode.trim();
@@ -371,7 +377,7 @@ export const CheckoutPage: React.FC = () => {
         },
         deliveryMethod,
         deliveryZone: selectedZoneId,
-        pickupLocation: activeZone.isPickup ? activeZone.pickupAddress : undefined,
+        pickupLocation: activeZone.isPickup ? storeSettings.pickupAddress : undefined,
         paymentMethod,
         paymentReference: refCheck.clean || undefined,
         paymentStatus:
@@ -760,7 +766,13 @@ export const CheckoutPage: React.FC = () => {
             </div>
             {ETHIOPIA_DELIVERY_ZONES.map((zone) => {
               const fee =
-                coupon?.type === 'shipping' ? 0 : calculateZoneShippingFee(zone.id, netSubtotal);
+                coupon?.type === 'shipping'
+                  ? 0
+                  : calculateZoneShippingFee(
+                      zone.id,
+                      netSubtotal,
+                      storeSettings.freeShippingThresholdUsd
+                    );
               const selected = selectedZoneId === zone.id;
               return (
                 <label
@@ -793,7 +805,7 @@ export const CheckoutPage: React.FC = () => {
                         {language === 'am' ? zone.areasAm : zone.areasEn} ·{' '}
                         {language === 'am' ? zone.etaAm : zone.etaEn}
                         {zone.freeOverUsd && fee > 0
-                          ? ` · ${t('checkout.freeOverPrefix')} ${formatPrice(zone.freeOverUsd)}`
+                          ? ` · ${t('checkout.freeOverPrefix')} ${formatPrice(storeSettings.freeShippingThresholdUsd)}`
                           : ''}
                       </span>
                     </span>
@@ -807,10 +819,15 @@ export const CheckoutPage: React.FC = () => {
             {activeZone.isPickup && (
               <div className="flex items-start gap-2.5 border border-[#467867] bg-[#ECF5F2] p-3.5 text-xs text-[#2F5B4C]">
                 <MapPin className="h-4 w-4 shrink-0 mt-0.5" />
-                <p>
-                  <span className="font-semibold">{t('checkout.pickupNoticeTitle')}:</span>{' '}
-                  {activeZone.pickupAddress} — {t('checkout.pickupNoticeSub')}
-                </p>
+                <div className="space-y-0.5">
+                  <p>
+                    <span className="font-semibold">{t('checkout.pickupNoticeTitle')}:</span>{' '}
+                    {storeSettings.pickupAddress} — {t('checkout.pickupNoticeSub')}
+                  </p>
+                  <p className="font-medium">
+                    {t('checkout.hoursLabel')}: {storeSettings.pickupHours}
+                  </p>
+                </div>
               </div>
             )}
           </section>
@@ -878,7 +895,13 @@ export const CheckoutPage: React.FC = () => {
                 <div className="border border-[#467867] bg-[#F5F9F7] p-3.5 space-y-2.5 text-xs text-[#2E4E43]">
                   <div className="flex items-start gap-2.5">
                     <ShieldAlert className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
-                    <p>{t('checkout.telebirrNotice')}</p>
+                    <div className="space-y-1">
+                      <p>{t('checkout.telebirrNotice')}</p>
+                      <p className="font-semibold text-black tabular-nums">
+                        {t('checkout.sendToLabel')}: {storeSettings.telebirrName} ·{' '}
+                        <span className="font-mono">{storeSettings.telebirrPhone}</span>
+                      </p>
+                    </div>
                   </div>
                   <div>
                     <label
@@ -923,7 +946,13 @@ export const CheckoutPage: React.FC = () => {
                 <div className="border border-[#467867] bg-[#F5F9F7] p-3.5 space-y-2.5 text-xs text-[#2E4E43]">
                   <div className="flex items-start gap-2.5">
                     <ShieldAlert className="h-4 w-4 text-[#467867] shrink-0 mt-0.5" />
-                    <p>{t('checkout.cbeNotice')}</p>
+                    <div className="space-y-1">
+                      <p>{t('checkout.cbeNotice')}</p>
+                      <p className="font-semibold text-black tabular-nums">
+                        {t('checkout.accountLabel')}: {storeSettings.cbeAccountName} ·{' '}
+                        <span className="font-mono">{storeSettings.cbeAccountNumber}</span>
+                      </p>
+                    </div>
                   </div>
                   <div>
                     <label
@@ -962,7 +991,7 @@ export const CheckoutPage: React.FC = () => {
                   </p>
                   <p className="mt-0.5 text-xs text-[#666666]">
                     Pay directly in cash or mobile transfer upon receiving your package. Free delivery
-                    on orders over {formatPrice(100, { compact: true })}.
+                    on orders over {formatPrice(storeSettings.freeShippingThresholdUsd, { compact: true })}.
                   </p>
                 </div>
               </label>

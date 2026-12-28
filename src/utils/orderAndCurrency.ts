@@ -23,18 +23,26 @@ export function isCurrencyCode(value: string): value is CurrencyCode {
   return value === 'USD' || value === 'EUR' || value === 'ETB';
 }
 
-export function convertPrice(amountUsd: number, currency: CurrencyCode): number {
+export function convertPrice(
+  amountUsd: number,
+  currency: CurrencyCode,
+  rateOverride?: number
+): number {
   const safe = Number.isFinite(amountUsd) ? amountUsd : 0;
-  return safe * CURRENCIES[currency].rate;
+  const rate =
+    rateOverride !== undefined && Number.isFinite(rateOverride) && rateOverride > 0
+      ? rateOverride
+      : CURRENCIES[currency].rate;
+  return safe * rate;
 }
 
 export function formatPrice(
   amountUsd: number,
   currency: CurrencyCode,
-  options?: { compact?: boolean }
+  options?: { compact?: boolean; rateOverride?: number }
 ): string {
   const cfg = CURRENCIES[currency];
-  const converted = convertPrice(amountUsd, currency);
+  const converted = convertPrice(amountUsd, currency, options?.rateOverride);
   const compact = options?.compact ?? false;
   const isWhole = Math.abs(converted - Math.round(converted)) < 0.005;
   const digits = cfg.decimals === 0 || (compact && isWhole) ? 0 : cfg.decimals;

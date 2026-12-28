@@ -156,10 +156,15 @@ export function getDeliveryZoneById(id: DeliveryZoneId): EthiopiaDeliveryZone {
   return ETHIOPIA_DELIVERY_ZONES.find((z) => z.id === id) ?? ETHIOPIA_DELIVERY_ZONES[1];
 }
 
-export function calculateZoneShippingFee(zoneId: DeliveryZoneId, subtotalUsd: number): number {
+export function calculateZoneShippingFee(
+  zoneId: DeliveryZoneId,
+  subtotalUsd: number,
+  freeShippingThresholdOverride?: number
+): number {
   const zone = getDeliveryZoneById(zoneId);
   if (zone.isPickup) return 0;
-  if (zone.freeOverUsd && subtotalUsd >= zone.freeOverUsd) return 0;
+  const threshold = zone.freeOverUsd !== undefined ? freeShippingThresholdOverride ?? zone.freeOverUsd : undefined;
+  if (threshold !== undefined && subtotalUsd >= threshold) return 0;
   return zone.feeUsd;
 }
 

@@ -10,6 +10,10 @@ import type {
   ReturnRequestStatus,
   ReturnRequestType,
 } from '../utils/returnsAndGiftCards';
+import type {
+  NewsletterSubscriberEntry,
+  StoreSettings,
+} from '../utils/storeSettingsAndNewsletter';
 import { apiRequest, isApiEnabled } from './api';
 
 export { isAllowedChapaCheckoutUrl } from '../utils/paymentGuards';
@@ -456,3 +460,116 @@ export const supportSyncService = {
     return true;
   },
 };
+
+interface ApiStoreSettings {
+  id: number;
+  usd_to_etb_rate: string | number;
+  usd_to_eur_rate: string | number;
+  telebirr_name: string;
+  telebirr_phone: string;
+  cbe_account_name: string;
+  cbe_account_number: string;
+  pickup_address: string;
+  pickup_hours: string;
+  free_shipping_threshold_usd: string | number;
+  updated_at?: string;
+}
+
+function mapApiSettings(s: ApiStoreSettings): StoreSettings {
+  return {
+    usdToEtbRate: Number(s.usd_to_etb_rate),
+    usdToEurRate: Number(s.usd_to_eur_rate),
+    telebirrName: s.telebirr_name,
+    telebirrPhone: s.telebirr_phone,
+    cbeAccountName: s.cbe_account_name,
+    cbeAccountNumber: s.cbe_account_number,
+    pickupAddress: s.pickup_address,
+    pickupHours: s.pickup_hours,
+    freeShippingThresholdUsd: Number(s.free_shipping_threshold_usd),
+    updatedAt: s.updated_at ? s.updated_at.slice(0, 10) : undefined,
+  };
+}
+
+export const storeSettingsSyncService = {
+  async get(): Promise<StoreSettings | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<ApiStoreSettings>('/accounts/settings/', { auth: false });
+    return mapApiSettings(data);
+  },
+
+  async update(patch: Partial<StoreSettings>): Promise<StoreSettings | null> {
+    if (!isApiEnabled()) return null;
+    const body: Record<string, unknown> = {};
+    if (patch.usdToEtbRate !== undefined) body.usd_to_etb_rate = patch.usdToEtbRate.toFixed(2);
+    if (patch.usdToEurRate !== undefined) body.usd_to_eur_rate = patch.usdToEurRate.toFixed(4);
+    if (patch.telebirrName !== undefined) body.telebirr_name = patch.telebirrName;
+    if (patch.telebirrPhone !== undefined) body.telebirr_phone = patch.telebirrPhone;
+    if (patch.cbeAccountName !== undefined) body.cbe_account_name = patch.cbeAccountName;
+    if (patch.cbeAccountNumber !== undefined) body.cbe_account_number = patch.cbeAccountNumber;
+    if (patch.pickupAddress !== undefined) body.pickup_address = patch.pickupAddress;
+    if (patch.pickupHours !== undefined) body.pickup_hours = patch.pickupHours;
+    if (patch.freeShippingThresholdUsd !== undefined) {
+      body.free_shipping_threshold_usd = patch.freeShippingThresholdUsd.toFixed(2);
+    }
+    const data = await apiRequest<ApiStoreSettings>('/accounts/settings/', {
+      method: 'PATCH',
+      body,
+    });
+    return mapApiSettings(data);
+  },
+};
+
+interface ApiNewsletterSubscriber {
+  id: number;
+  email: string;
+  source: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+function mapApiSubscriber(sub: ApiNewsletterSubscriber): NewsletterSubscriberEntry {
+  return {
+    id: String(sub.id),
+    email: sub.email,
+    source: sub.source,
+    isActive: sub.is_active,
+    createdAt: sub.created_at.slice(0, 10),
+  };
+}
+
+export const newsletterSyncService = {
+  async list(): Promise<NewsletterSubscriberEntry[] | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<{ results: ApiNewsletterSubscriber[] } | ApiNewsletterSubscriber[]>(
+      '/accounts/newsletter/'
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    return list.map(mapApiSubscriber);
+  },
+
+  async subscribe(email: string, source = 'footer'): Promise<boolean> {
+    if (!isApiEnabled()) return false;
+    await apiRequest('/accounts/newsletter/', {
+      method: 'POST',
+      auth: false,
+      body: { email, source },
+    });
+    return true;
+  },
+
+  async toggleActive(id: string, isActive: boolean): Promise<NewsletterSubscriberEntry | null> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return null;
+    const data = await apiRequest<ApiNewsletterSubscriber>(`/accounts/newsletter/${id}/`, {
+      method: 'PATCH',
+      body: { is_active: isActive },
+    });
+    return mapApiSubscriber(data);
+  },
+
+  async remove(id: string): Promise<boolean> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return false;
+    await apiRequest(`/accounts/newsletter/${id}/`, { method: 'DELETE' });
+    return true;
+  },
+};
+

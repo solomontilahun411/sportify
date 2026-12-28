@@ -406,7 +406,11 @@ class OrdersAPITests(APITestCase):
 
     def test_customer_cancel_pending_order_restocks_and_blocks_other_users(self):
         cart, _ = Cart.objects.get_or_create(user=self.user_a)
-        CartItem.objects.update_or_create(cart=cart, variant=self.variant, defaults={"quantity": 2})
+        CartItem.objects.update_or_create(
+            cart=cart,
+            variant=self.variant,
+            defaults={"quantity": 2},
+        )
         self.client.force_authenticate(user=self.user_a)
         created = self.client.post(
             "/api/orders/",
@@ -445,7 +449,11 @@ class OrdersAPITests(APITestCase):
 
     def test_admin_verify_manual_payment_approve_and_reject(self):
         cart, _ = Cart.objects.get_or_create(user=self.user_a)
-        CartItem.objects.update_or_create(cart=cart, variant=self.variant, defaults={"quantity": 1})
+        CartItem.objects.update_or_create(
+            cart=cart,
+            variant=self.variant,
+            defaults={"quantity": 1},
+        )
         self.client.force_authenticate(user=self.user_a)
         created = self.client.post(
             "/api/orders/",
@@ -480,7 +488,11 @@ class OrdersAPITests(APITestCase):
         self.assertEqual(approved.data["status"], "processing")
 
         cart2, _ = Cart.objects.get_or_create(user=self.user_b)
-        CartItem.objects.update_or_create(cart=cart2, variant=self.variant, defaults={"quantity": 1})
+        CartItem.objects.update_or_create(
+            cart=cart2,
+            variant=self.variant,
+            defaults={"quantity": 1},
+        )
         self.client.force_authenticate(user=self.user_b)
         created2 = self.client.post(
             "/api/orders/",
@@ -507,5 +519,84 @@ class OrdersAPITests(APITestCase):
         self.assertEqual(rejected.data["status"], "cancelled")
         self.variant.refresh_from_db()
         self.assertEqual(self.variant.stock, stock_before_reject + 1)
+
+    def test_store_settings_public_read_and_admin_only_write(self):
+        public_get = self.client.get("/api/accounts/settings/")
+        self.assertEqual(public_get.status_code, status.HTTP_200_OK)
+        self.assertEqual(Decimal(str(public_get.data["usd_to_etb_rate"])), Decimal("128.00"))
+
+        anon_patch = self.client.patch(
+            "/api/accounts/settings/",
+            {"usd_to_etb_rate": "140.00"},
+            format="json",
+        )
+        self.assertEqual(anon_patch.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.user_a)
+        customer_patch = self.client.patch(
+            "/api/accounts/settings/",
+            {"usd_to_etb_rate": "140.00"},
+            format="json",
+        )
+        self.assertEqual(customer_patch.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.admin)
+        invalid_rate = self.client.patch(
+            "/api/accounts/settings/",
+            {"usd_to_etb_rate": "99999"},
+            format="json",
+        )
+        self.assertEqual(invalid_rate.status_code, status.HTTP_400_BAD_REQUEST)
+
+        updated = self.client.patch(
+            "/api/accounts/settings/",
+            {
+                "usd_to_etb_rate": "138.50",
+                "telebirr_phone": "+251 911 555 888",
+                "free_shipping_threshold_usd": "120.00",
+            },
+            format="json",
+        )
+        self.assertEqual(updated.status_code, status.HTTP_200_OK)
+        self.assertEqual(Decimal(str(updated.data["usd_to_etb_rate"])), Decimal("138.50"))
+        self.assertEqual(updated.data["telebirr_phone"], "+251 911 555 888")
+
+    def test_newsletter_public_subscribe_dedup_and_admin_only_list(self):
+        first = self.client.post(
+            "/api/accounts/newsletter/",
+            {"email": "Selam@Example.com", "source": "footer"},
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+
+        dup = self.client.post(
+            "/api/accounts/newsletter/",
+            {"email": "selam@example.com", "source": "footer"},
+            format="json",
+        )
+        self.assertEqual(dup.status_code, status.HTTP_200_OK)
+
+        anon_list = self.client.get("/api/accounts/newsletter/")
+        self.assertEqual(anon_list.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.user_a)
+        customer_list = self.client.get("/api/accounts/newsletter/")
+        self.assertEqual(customer_list.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.admin)
+        admin_list = self.client.get("/api/accounts/newsletter/")
+        self.assertEqual(admin_list.status_code, status.HTTP_200_OK)
+        self.assertEqual(admin_list.data["count"], 1)
+        sub_id = admin_list.data["results"][0]["id"]
+        self.assertEqual(admin_list.data["results"][0]["email"], "selam@example.com")
+
+        toggled = self.client.patch(
+            f"/api/accounts/newsletter/{sub_id}/",
+            {"is_active": False},
+            format="json",
+        )
+        self.assertEqual(toggled.status_code, status.HTTP_200_OK)
+        self.assertFalse(toggled.data["is_active"])
+
 
 

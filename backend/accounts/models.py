@@ -76,3 +76,50 @@ class SupportMessage(models.Model):
 
     def __str__(self) -> str:
         return f"Support<{self.topic} from {self.email}>"
+
+
+class StoreSettings(models.Model):
+    usd_to_etb_rate = models.DecimalField(max_digits=10, decimal_places=2, default=128)
+    usd_to_eur_rate = models.DecimalField(max_digits=10, decimal_places=4, default=0.92)
+    telebirr_name = models.CharField(max_length=120, default="SPORTIFY Athletics")
+    telebirr_phone = models.CharField(max_length=40, default="+251 911 234 567")
+    cbe_account_name = models.CharField(max_length=120, default="SPORTIFY Athletics PLC")
+    cbe_account_number = models.CharField(max_length=60, default="1000123456789")
+    pickup_address = models.CharField(
+        max_length=255,
+        default="SPORTIFY Flagship Store, Bole Medhanialem, Edna Mall Road, Addis Ababa",
+    )
+    pickup_hours = models.CharField(
+        max_length=160,
+        default="Mon–Sat 9:00 AM – 8:00 PM · Sun 11:00 AM – 6:00 PM",
+    )
+    free_shipping_threshold_usd = models.DecimalField(
+        max_digits=10, decimal_places=2, default=100
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "Store settings"
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def __str__(self) -> str:
+        return f"StoreSettings<ETB={self.usd_to_etb_rate}, EUR={self.usd_to_eur_rate}>"
+
+
+class NewsletterSubscriber(models.Model):
+    email = models.EmailField(unique=True)
+    source = models.CharField(max_length=60, default="footer")
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["email"]), models.Index(fields=["is_active"])]
+
+    def __str__(self) -> str:
+        return f"Subscriber<{self.email}>"
+

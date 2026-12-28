@@ -12,7 +12,14 @@ from config.notifications import (
     send_password_reset_notification,
     send_support_reply_notification,
 )
-from .models import Address, SupportMessage, User, UserProfile
+from .models import (
+    Address,
+    NewsletterSubscriber,
+    StoreSettings,
+    SupportMessage,
+    User,
+    UserProfile,
+)
 from .permissions import IsAdminRole
 from .serializers import AddressSerializer, RegisterSerializer, UserSerializer
 
@@ -246,3 +253,124 @@ def redeem_club_points(request):
         },
         status=status.HTTP_200_OK,
     )
+
+
+class StoreSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StoreSettings
+        fields = [
+            "id",
+            "usd_to_etb_rate",
+            "usd_to_eur_rate",
+            "telebirr_name",
+            "telebirr_phone",
+            "cbe_account_name",
+            "cbe_account_number",
+            "pickup_address",
+            "pickup_hours",
+            "free_shipping_threshold_usd",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "updated_at"]
+
+    def validate_usd_to_etb_rate(self, value: Decimal) -> Decimal:
+        if value < Decimal("1") or value > Decimal("5000"):
+            raise serializers.ValidationError("ETB rate must be between 1 and 5000.")
+        return value
+
+    def validate_usd_to_eur_rate(self, value: Decimal) -> Decimal:
+        if value < Decimal("0.1") or value > Decimal("20"):
+            raise serializers.ValidationError("EUR rate must be between 0.1 and 20.")
+        return value
+
+    def validate_free_shipping_threshold_usd(self, value: Decimal) -> Decimal:
+        if value < Decimal("0") or value > Decimal("10000"):
+            raise serializers.ValidationError(
+                "Free shipping threshold must be between 0 and 10000."
+            )
+        return value
+
+
+@api_view(["GET", "PATCH", "PUT"])
+@permission_classes([permissions.AllowAny])
+def store_settings_view(request):
+    instance = StoreSettings.get_solo()
+    if request.method == "GET":
+        return Response(StoreSettingsSerializer(instance).data, status=status.HTTP_200_OK)
+
+    if not IsAdminRole().has_permission(request, None):
+        if not (request.user and request.user.is_authenticated):
+            return Response(
+                {"detail": "Authentication credentials were not provided."},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        return Response(
+            {"detail": "Admin permission required."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    serializer = StoreSettingsSerializer(instance, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    serializer.save()
+    return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class NewsletterSubscriberSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NewsletterSubscriber
+        fields = ["id", "email", "source", "is_active", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_email(self, value: str) -> str:
+        clean = value.strip().lower()
+        if not clean or "@" not in clean:
+            raise serializers.ValidationError("Enter a valid email address.")
+        return clean
+
+
+class NewsletterSubscriberViewSet(viewsets.ModelViewSet):
+    serializer_class = NewsletterSubscriberSerializer
+    queryset = NewsletterSubscriber.objects.all()
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [permissions.AllowAny()]
+        return [IsAdminRole()]
+
+    def create(self, request, *args, **kwargs):
+        email = str(request.data.get("email", "")).strip().lower()
+        source = str(request.data.get("source", "footer")).strip()[:60] or "footer"
+        if not email or "@" not in email or len(email) > 254:
+            return Response(
+                {"detail": "Please provide a valid email address."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = self.get_serializer(data={"email": email, "source": source})
+        existing = NewsletterSubscriber.objects.filter(email=email).first()
+        if existing:
+            if not existing.is_active:
+                existing.is_active = True
+                existing.source = source
+                existing.save(update_fields=["is_active", "source"])
+            return Response(
+                {"detail": "Thank you for joining the Sportify Club!"},
+                status=status.HTTP_200_OK,
+            )
+        serializer.is_valid(raise_exception=True)
+        serializer.save(is_active=True)
+        return Response(
+            {"detail": "Thank you for joining the Sportify Club!"},
+            status=status.HTTP_201_CREATED,
+        )
+
+    def partial_update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if "is_active" in request.data:
+            raw = request.data.get("is_active")
+            if isinstance(raw, bool):
+                instance.is_active = raw
+            else:
+                instance.is_active = str(raw).strip().lower() in ("true", "1", "yes")
+            instance.save(update_fields=["is_active"])
+        return Response(self.get_serializer(instance).data, status=status.HTTP_200_OK)
+

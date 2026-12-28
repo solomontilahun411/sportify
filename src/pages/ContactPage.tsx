@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ArrowRight, CheckCircle2, Mail, MapPin, Phone } from 'lucide-react';
+import { useCurrency } from '../context/CurrencyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useStore } from '../context/StoreContext';
 import { isApiEnabled } from '../services/api';
@@ -12,6 +13,7 @@ import {
 
 export const ContactPage: React.FC = () => {
   const { addToast } = useStore();
+  const { storeSettings } = useCurrency();
   const { t } = useLanguage();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -106,8 +108,9 @@ export const ContactPage: React.FC = () => {
               <MapPin className="h-5 w-5 text-black shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold">{t('contact.storeLabel')}</p>
-                <p className="text-[#666666]">
-                  SPORTIFY Flagship Store, Bole Medhanialem, Edna Mall Road, Addis Ababa
+                <p className="text-[#666666]">{storeSettings.pickupAddress}</p>
+                <p className="mt-0.5 text-xs text-[#767677]">
+                  {t('checkout.hoursLabel')}: {storeSettings.pickupHours}
                 </p>
               </div>
             </div>

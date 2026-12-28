@@ -432,6 +432,9 @@ const EN_MESSAGES = {
   'checkout.signInForPoints': 'Sign in to redeem Club Points (100 pts = $5 off)',
   'checkout.useMaxPoints': 'Use Max',
   'checkout.clubPointsDiscount': 'Club Points Discount',
+  'checkout.sendToLabel': 'Send to',
+  'checkout.accountLabel': 'Account',
+  'checkout.hoursLabel': 'Hours',
 
   // Password Reset Confirmation
   'account.setNewPassword': 'Set New Password',
@@ -847,6 +850,9 @@ const AM_MESSAGES: Record<TranslationKey, string> = {
   'checkout.signInForPoints': 'ነጥብዎን ለቅናሽ ለመጠቀም ይግቡ (100 ነጥብ = $5 ቅናሽ)',
   'checkout.useMaxPoints': 'ከፍተኛውን ተጠቀም',
   'checkout.clubPointsDiscount': 'የClub ነጥቦች ቅናሽ',
+  'checkout.sendToLabel': 'የሚላክበት',
+  'checkout.accountLabel': 'አካውንት',
+  'checkout.hoursLabel': 'የስራ ሰዓት',
 
   // Password Reset Confirmation
   'account.setNewPassword': 'አዲስ የይለፍ ቃል ያስገቡ',
