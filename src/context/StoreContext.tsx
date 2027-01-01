@@ -246,7 +246,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (data: Omit<Product, 'id' | 'createdAt' | 'rating' | 'reviewCount'>) => {
       const newProduct: Product = {
         ...data,
-        id: `prod-${Date.now()}`,
+        id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         createdAt: new Date().toISOString().slice(0, 10),
         rating: 5.0,
         reviewCount: 0,
@@ -443,7 +443,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (reviewData: Omit<Review, 'id' | 'createdAt' | 'verified'>) => {
       const newReview: Review = {
         ...reviewData,
-        id: `rev-${Date.now()}`,
+        id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         createdAt: new Date().toISOString().slice(0, 10),
         verified: true,
         status: 'approved',

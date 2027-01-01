@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   BarChart3,
+  Briefcase,
   Download,
   Package,
   ShieldCheck,
@@ -17,6 +18,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { AnalyticsTab } from '../components/admin/AnalyticsTab';
+import { BulkOrdersTab } from '../components/admin/BulkOrdersTab';
 import { CouponsTab } from '../components/admin/CouponsTab';
 import { CustomersTab } from '../components/admin/CustomersTab';
 import { ExportReportsBar } from '../components/admin/ExportReportsBar';
@@ -39,12 +41,14 @@ import { loadSupportMessages } from '../utils/ethiopiaDeliveryAndClub';
 import { loadReturnRequests } from '../utils/returnsAndGiftCards';
 import { LOW_STOCK_THRESHOLD } from '../utils/storeLogic';
 import { loadSubscribers } from '../utils/storeSettingsAndNewsletter';
+import { loadBulkInquiries } from '../utils/wholesaleAndBulkImport';
 
 type AdminTab =
   | 'overview'
   | 'products'
   | 'inventory'
   | 'orders'
+  | 'bulk-orders'
   | 'returns'
   | 'gift-cards'
   | 'coupons'
@@ -78,6 +82,9 @@ export const AdminDashboardPage: React.FC = () => {
   );
   const [activeSubscribersCount, setActiveSubscribersCount] = useState(
     () => loadSubscribers().filter((s) => s.isActive).length
+  );
+  const [newBulkCount, setNewBulkCount] = useState(
+    () => loadBulkInquiries().filter((b) => b.status === 'new').length
   );
   const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
 
@@ -165,6 +172,11 @@ export const AdminDashboardPage: React.FC = () => {
             { id: 'products', label: `Products (${products.length})`, icon: Package },
             { id: 'inventory', label: `Inventory (${metrics.lowStock})`, icon: Boxes },
             { id: 'orders', label: `Orders (${orders.length})`, icon: ShoppingCart },
+            {
+              id: 'bulk-orders',
+              label: newBulkCount > 0 ? `Bulk Orders (${newBulkCount})` : 'Bulk Orders',
+              icon: Briefcase,
+            },
             { id: 'returns', label: openReturnsCount > 0 ? `Returns (${openReturnsCount})` : 'Returns', icon: RefreshCcw },
             { id: 'gift-cards', label: 'Gift Cards', icon: Gift },
             { id: 'coupons', label: `Coupons (${coupons.length})`, icon: Tag },
@@ -228,6 +240,8 @@ export const AdminDashboardPage: React.FC = () => {
             onOpenInvoice={(order) => setInvoiceOrder(order)}
           />
         )}
+
+        {tab === 'bulk-orders' && <BulkOrdersTab onCountChange={setNewBulkCount} />}
 
         {tab === 'returns' && <ReturnsTab onCountChange={setOpenReturnsCount} />}
 

@@ -46,6 +46,9 @@ const ComparePage = lazy(() =>
 const GiftCardsPage = lazy(() =>
   import('./pages/GiftCardsPage').then((m) => ({ default: m.GiftCardsPage }))
 );
+const WholesalePage = lazy(() =>
+  import('./pages/WholesalePage').then((m) => ({ default: m.WholesalePage }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -96,6 +99,7 @@ export default function App() {
                           <Route path="/product/:slug" element={<ProductDetailPage />} />
                           <Route path="/compare" element={<ComparePage />} />
                           <Route path="/gift-cards" element={<GiftCardsPage />} />
+                          <Route path="/wholesale" element={<WholesalePage />} />
                           <Route path="/wishlist" element={<WishlistPage />} />
                           <Route path="/checkout" element={<CheckoutPage />} />
                           <Route path="/orders" element={<OrdersPage />} />

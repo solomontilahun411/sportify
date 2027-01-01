@@ -14,6 +14,10 @@ import type {
   NewsletterSubscriberEntry,
   StoreSettings,
 } from '../utils/storeSettingsAndNewsletter';
+import type {
+  BulkOrderInquiry,
+  BulkOrderStatus,
+} from '../utils/wholesaleAndBulkImport';
 import { apiRequest, isApiEnabled } from './api';
 
 export { isAllowedChapaCheckoutUrl } from '../utils/paymentGuards';
@@ -572,4 +576,120 @@ export const newsletterSyncService = {
     return true;
   },
 };
+
+interface ApiBulkOrderInquiry {
+  id: number;
+  reference_code: string;
+  organization_name: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  city: string;
+  product_category: string;
+  quantity: number;
+  unit_price_estimate: string | number;
+  discount_percent: number;
+  estimated_total: string | number;
+  quoted_total: string | number | null;
+  size_breakdown: string;
+  customization_notes: string;
+  target_date: string;
+  status: BulkOrderStatus;
+  admin_notes: string;
+  created_at: string;
+}
+
+function mapApiBulkInquiry(b: ApiBulkOrderInquiry): BulkOrderInquiry {
+  return {
+    id: String(b.id),
+    referenceCode: b.reference_code,
+    organizationName: b.organization_name,
+    contactName: b.contact_name,
+    contactEmail: b.contact_email,
+    contactPhone: b.contact_phone,
+    city: b.city,
+    productCategory: b.product_category,
+    quantity: b.quantity,
+    unitPriceEstimate: Number(b.unit_price_estimate),
+    discountPercent: b.discount_percent,
+    estimatedTotal: Number(b.estimated_total),
+    quotedTotal: b.quoted_total !== null && b.quoted_total !== undefined ? Number(b.quoted_total) : undefined,
+    sizeBreakdown: b.size_breakdown,
+    customizationNotes: b.customization_notes,
+    targetDate: b.target_date,
+    status: b.status,
+    adminNotes: b.admin_notes,
+    createdAt: b.created_at.slice(0, 10),
+  };
+}
+
+export const bulkInquirySyncService = {
+  async list(): Promise<BulkOrderInquiry[] | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<{ results: ApiBulkOrderInquiry[] } | ApiBulkOrderInquiry[]>(
+      '/orders/bulk-inquiries/'
+    );
+    const list = Array.isArray(data) ? data : data.results;
+    return list.map(mapApiBulkInquiry);
+  },
+
+  async submit(input: {
+    organizationName: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    city: string;
+    productCategory: string;
+    quantity: number;
+    unitPriceEstimate: number;
+    sizeBreakdown: string;
+    customizationNotes: string;
+    targetDate: string;
+  }): Promise<BulkOrderInquiry | null> {
+    if (!isApiEnabled()) return null;
+    const data = await apiRequest<ApiBulkOrderInquiry>('/orders/bulk-inquiries/', {
+      method: 'POST',
+      auth: false,
+      body: {
+        organization_name: input.organizationName,
+        contact_name: input.contactName,
+        contact_email: input.contactEmail,
+        contact_phone: input.contactPhone,
+        city: input.city,
+        product_category: input.productCategory,
+        quantity: input.quantity,
+        unit_price_estimate: input.unitPriceEstimate.toFixed(2),
+        size_breakdown: input.sizeBreakdown,
+        customization_notes: input.customizationNotes,
+        target_date: input.targetDate,
+      },
+    });
+    return mapApiBulkInquiry(data);
+  },
+
+  async update(
+    id: string,
+    patch: { status?: BulkOrderStatus; quotedTotal?: number | null; adminNotes?: string }
+  ): Promise<BulkOrderInquiry | null> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return null;
+    const body: Record<string, unknown> = {};
+    if (patch.status !== undefined) body.status = patch.status;
+    if (patch.adminNotes !== undefined) body.admin_notes = patch.adminNotes;
+    if (patch.quotedTotal !== undefined) {
+      body.quoted_total = patch.quotedTotal === null ? null : patch.quotedTotal.toFixed(2);
+    }
+    const data = await apiRequest<ApiBulkOrderInquiry>(`/orders/bulk-inquiries/${id}/`, {
+      method: 'PATCH',
+      body,
+    });
+    return mapApiBulkInquiry(data);
+  },
+
+  async remove(id: string): Promise<boolean> {
+    if (!isApiEnabled() || !/^\d+$/.test(id)) return false;
+    await apiRequest(`/orders/bulk-inquiries/${id}/`, { method: 'DELETE' });
+    return true;
+  },
+};
+
 

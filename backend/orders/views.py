@@ -11,7 +11,14 @@ from config.notifications import (
     send_gift_card_notification,
     send_return_status_notification,
 )
-from .models import GiftCard, GiftCardRedemption, Order, OrderItem, ReturnRequest
+from .models import (
+    BulkOrderInquiry,
+    GiftCard,
+    GiftCardRedemption,
+    Order,
+    OrderItem,
+    ReturnRequest,
+)
 from .services import (
     cancel_order_with_restock,
     create_order_from_cart,
@@ -394,3 +401,174 @@ class GiftCardViewSet(viewsets.ModelViewSet):
         card.active = not card.active
         card.save(update_fields=["active"])
         return Response(GiftCardSerializer(card).data, status=status.HTTP_200_OK)
+
+
+def _bulk_discount_percent(quantity: int) -> int:
+    if quantity >= 100:
+        return 25
+    if quantity >= 50:
+        return 20
+    if quantity >= 25:
+        return 15
+    if quantity >= 10:
+        return 10
+    return 0
+
+
+def _generate_bulk_ref() -> str:
+    import secrets
+    return f"BLK-{secrets.token_hex(3).upper()}"
+
+
+class BulkOrderInquirySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BulkOrderInquiry
+        fields = (
+            "id",
+            "reference_code",
+            "organization_name",
+            "contact_name",
+            "contact_email",
+            "contact_phone",
+            "city",
+            "product_category",
+            "quantity",
+            "unit_price_estimate",
+            "discount_percent",
+            "estimated_total",
+            "quoted_total",
+            "size_breakdown",
+            "customization_notes",
+            "target_date",
+            "status",
+            "admin_notes",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "reference_code",
+            "discount_percent",
+            "estimated_total",
+            "created_at",
+            "updated_at",
+        )
+
+
+class BulkOrderInquiryViewSet(viewsets.ModelViewSet):
+    serializer_class = BulkOrderInquirySerializer
+    queryset = BulkOrderInquiry.objects.all()
+
+    def get_permissions(self):
+        if self.action == "create":
+            return [permissions.AllowAny()]
+        return [IsAdminRole()]
+
+    def create(self, request, *args, **kwargs):
+        data = request.data
+        organization_name = str(data.get("organization_name", "")).strip()[:160]
+        contact_name = str(data.get("contact_name", "")).strip()[:120]
+        contact_email = str(data.get("contact_email", "")).strip().lower()
+        if len(organization_name) < 2 or len(contact_name) < 2:
+            return Response(
+                {"detail": "Organization name and contact name are required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not EMAIL_RE.match(contact_email):
+            return Response(
+                {"detail": "A valid contact email is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            quantity = int(data.get("quantity", 0))
+            unit_price = Decimal(str(data.get("unit_price_estimate", "0"))).quantize(
+                Decimal("0.01")
+            )
+        except (TypeError, ValueError, InvalidOperation):
+            return Response(
+                {"detail": "Invalid quantity or unit price estimate."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if quantity < 10 or quantity > 10000:
+            return Response(
+                {"detail": "Wholesale orders require at least 10 items (max 10,000)."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if unit_price <= Decimal("0.00") or unit_price > Decimal("5000.00"):
+            return Response(
+                {"detail": "Unit price estimate must be between $0.01 and $5,000."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Server-authoritative tier discount calculation
+        discount_pct = _bulk_discount_percent(quantity)
+        subtotal = unit_price * Decimal(quantity)
+        multiplier = Decimal(100 - discount_pct) / Decimal(100)
+        estimated_total = (subtotal * multiplier).quantize(Decimal("0.01"))
+
+        inquiry = BulkOrderInquiry.objects.create(
+            reference_code=_generate_bulk_ref(),
+            organization_name=organization_name,
+            contact_name=contact_name,
+            contact_email=contact_email,
+            contact_phone=str(data.get("contact_phone", "")).strip()[:40],
+            city=str(data.get("city", "Addis Ababa")).strip()[:100] or "Addis Ababa",
+            product_category=str(data.get("product_category", "Team Apparel")).strip()[:80]
+            or "Team Apparel",
+            quantity=quantity,
+            unit_price_estimate=unit_price,
+            discount_percent=discount_pct,
+            estimated_total=estimated_total,
+            size_breakdown=str(data.get("size_breakdown", "")).strip()[:300],
+            customization_notes=str(data.get("customization_notes", "")).strip()[:1500],
+            target_date=str(data.get("target_date", "")).strip()[:40],
+            status="new",
+        )
+        return Response(
+            BulkOrderInquirySerializer(inquiry).data, status=status.HTTP_201_CREATED
+        )
+
+    def partial_update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        changed_fields = ["updated_at"]
+
+        if "status" in request.data:
+            next_status = str(request.data.get("status", "")).strip().lower()
+            valid = {choice[0] for choice in BulkOrderInquiry.STATUS_CHOICES}
+            if next_status not in valid:
+                return Response(
+                    {"detail": "Invalid bulk inquiry status."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            instance.status = next_status
+            changed_fields.append("status")
+
+        if "admin_notes" in request.data:
+            instance.admin_notes = str(request.data.get("admin_notes", "")).strip()[:1500]
+            changed_fields.append("admin_notes")
+
+        if "quoted_total" in request.data:
+            raw = request.data.get("quoted_total")
+            if raw in (None, ""):
+                instance.quoted_total = None
+            else:
+                try:
+                    val = Decimal(str(raw)).quantize(Decimal("0.01"))
+                    if val < Decimal("0.00"):
+                        raise InvalidOperation()
+                    instance.quoted_total = val
+                except (TypeError, ValueError, InvalidOperation):
+                    return Response(
+                        {"detail": "Invalid quoted total amount."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+            changed_fields.append("quoted_total")
+
+        if len(changed_fields) > 1:
+            instance.save(update_fields=changed_fields)
+        return Response(
+            BulkOrderInquirySerializer(instance).data, status=status.HTTP_200_OK
+        )
+

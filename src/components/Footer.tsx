@@ -71,6 +71,7 @@ const FOOTER_GROUPS: {
       { label: 'About SPORTIFY', labelKey: 'footer.link.about', to: '/about' },
       { label: 'Editorial Stories', labelKey: 'footer.link.editorial', to: '/#editorial' },
       { label: 'Club Rewards', labelKey: 'footer.link.clubRewards', to: '/account' },
+      { label: 'Team & Wholesale', labelKey: 'footer.link.wholesale', to: '/wholesale' },
       { label: 'Sustainability', labelKey: 'footer.link.sustainability', to: '/about' },
       { label: 'Contact Us', labelKey: 'footer.link.contact', to: '/contact' },
     ],

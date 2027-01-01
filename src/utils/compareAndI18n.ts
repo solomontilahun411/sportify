@@ -467,6 +467,16 @@ const EN_MESSAGES = {
   'orders.keepOrder': 'Keep',
   'orders.pickupAt': 'Pickup at:',
   'orders.paymentRef': 'Ref:',
+
+  // Team & Wholesale / Bulk Orders
+  'footer.link.wholesale': 'Team & Wholesale',
+  'wholesale.kicker': 'B2B · Clubs · Schools · Corporate',
+  'wholesale.title': 'Team & Wholesale Orders',
+  'wholesale.subtitle': 'Outfit athletics clubs, universities, gyms, and corporate teams with automatic volume pricing starting at 10 items.',
+  'wholesale.orgLabel': 'Club / School / Organization Name',
+  'wholesale.estimatorTitle': 'Live Quote Estimator',
+  'wholesale.submit': 'Request Wholesale Quote',
+  'wholesale.submittedKicker': 'Bulk Request Received',
 } as const;
 
 export type TranslationKey = keyof typeof EN_MESSAGES;
@@ -885,6 +895,16 @@ const AM_MESSAGES: Record<TranslationKey, string> = {
   'orders.keepOrder': 'ተወው',
   'orders.pickupAt': 'መውሰጃ ቦታ:',
   'orders.paymentRef': 'ማጣቀሻ:',
+
+  // Team & Wholesale / Bulk Orders
+  'footer.link.wholesale': 'የቡድን እና ጅምላ ትዕዛዝ',
+  'wholesale.kicker': 'ክለቦች · ትምህርት ቤቶች · ድርጅቶች',
+  'wholesale.title': 'የቡድን እና ጅምላ ትዕዛዝ',
+  'wholesale.subtitle': 'ለአትሌቲክስ ክለቦች፣ ዩኒቨርሲቲዎች፣ ጂሞች እና ድርጅቶች ከ10 ዕቃ ጀምሮ በቀጥታ የብዛት ቅናሽ ያግኙ።',
+  'wholesale.orgLabel': 'የክለብ / ትምህርት ቤት / ድርጅት ስም',
+  'wholesale.estimatorTitle': 'የዋጋ ግምት ማስያ',
+  'wholesale.submit': 'የጅምላ ዋጋ ጥያቄ ላክ',
+  'wholesale.submittedKicker': 'የጅምላ ትዕዛዝ ጥያቄዎ ደርሶናል',
 };
 
 export function translate(lang: LanguageCode, key: TranslationKey): string {

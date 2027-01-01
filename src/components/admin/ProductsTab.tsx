@@ -7,6 +7,7 @@ import {
   Search,
   Star,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { ASSETS } from '../../data/catalogData';
@@ -14,6 +15,7 @@ import type { Gender, Product, ProductCategory, SportSlug } from '../../types/st
 import { parseCsvList, sanitizeImageUrl } from '../../utils/productQaAndPayments';
 import { LOW_STOCK_THRESHOLD } from '../../utils/storeLogic';
 import { SafeImage } from '../SafeImage';
+import { ProductCsvImportModal } from './ProductCsvImportModal';
 
 interface ProductsTabProps {
   products: Product[];
@@ -65,6 +67,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [genderFilter, setGenderFilter] = useState<string>('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [editing, setEditing] = useState<Product | null>(null);
   const [formError, setFormError] = useState('');
 
@@ -287,13 +290,22 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="inline-flex h-10 items-center gap-2 bg-black px-4 text-xs font-bold uppercase tracking-wider text-white hover:bg-neutral-800 cursor-pointer whitespace-nowrap"
-        >
-          <Plus className="h-4 w-4" /> New Product
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="inline-flex h-10 items-center gap-2 border border-black bg-white px-4 text-xs font-bold uppercase tracking-wider text-black hover:bg-[#F5F5F5] cursor-pointer whitespace-nowrap"
+          >
+            <Upload className="h-4 w-4" /> Import CSV
+          </button>
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex h-10 items-center gap-2 bg-black px-4 text-xs font-bold uppercase tracking-wider text-white hover:bg-neutral-800 cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="h-4 w-4" /> New Product
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto border border-[#E5E5E5] bg-white">
@@ -748,6 +760,14 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
           </form>
         </div>
       )}
+
+      <ProductCsvImportModal
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        existingProducts={products}
+        onAddProduct={onAddProduct}
+        onUpdateProduct={onUpdateProduct}
+      />
     </div>
   );
 };

@@ -1,3 +1,4 @@
+from decimal import Decimal
 from django.conf import settings
 from django.db import models
 from products.models import ProductVariant
@@ -130,4 +131,48 @@ class GiftCardRedemption(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class BulkOrderInquiry(models.Model):
+    STATUS_CHOICES = (
+        ("new", "New"),
+        ("quoted", "Quoted"),
+        ("approved", "Approved"),
+        ("completed", "Completed"),
+        ("declined", "Declined"),
+    )
+
+    reference_code = models.CharField(max_length=24, unique=True)
+    organization_name = models.CharField(max_length=160)
+    contact_name = models.CharField(max_length=120)
+    contact_email = models.EmailField()
+    contact_phone = models.CharField(max_length=40, blank=True)
+    city = models.CharField(max_length=100, default="Addis Ababa")
+    product_category = models.CharField(max_length=80, default="Team Apparel")
+    quantity = models.PositiveIntegerField(default=10)
+    unit_price_estimate = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    discount_percent = models.PositiveSmallIntegerField(default=0)
+    estimated_total = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
+    )
+    quoted_total = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    size_breakdown = models.CharField(max_length=300, blank=True)
+    customization_notes = models.TextField(max_length=1500, blank=True)
+    target_date = models.CharField(max_length=40, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="new")
+    admin_notes = models.TextField(max_length=1500, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status"]), models.Index(fields=["reference_code"])]
+
+    def __str__(self) -> str:
+        return f"{self.reference_code} — {self.organization_name} ({self.quantity})"
+
 

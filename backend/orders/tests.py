@@ -598,5 +598,67 @@ class OrdersAPITests(APITestCase):
         self.assertEqual(toggled.status_code, status.HTTP_200_OK)
         self.assertFalse(toggled.data["is_active"])
 
+    def test_bulk_order_inquiry_public_submit_and_admin_only_manage(self):
+        too_small = self.client.post(
+            "/api/orders/bulk-inquiries/",
+            {
+                "organization_name": "Bole Runners Club",
+                "contact_name": "Dawit Bekele",
+                "contact_email": "dawit@example.com",
+                "quantity": 5,
+                "unit_price_estimate": "50.00",
+            },
+            format="json",
+        )
+        self.assertEqual(too_small.status_code, status.HTTP_400_BAD_REQUEST)
+
+        created = self.client.post(
+            "/api/orders/bulk-inquiries/",
+            {
+                "organization_name": "Bole Runners Club",
+                "contact_name": "Dawit Bekele",
+                "contact_email": "dawit@example.com",
+                "contact_phone": "+251 911 222 333",
+                "city": "Addis Ababa",
+                "product_category": "Running Gear",
+                "quantity": 50,
+                "unit_price_estimate": "60.00",
+                "discount_percent": 99,
+                "size_breakdown": "S: 10, M: 20, L: 15, XL: 5",
+                "customization_notes": "Print club crest on chest",
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["discount_percent"], 20)
+        self.assertEqual(Decimal(str(created.data["estimated_total"])), Decimal("2400.00"))
+        inquiry_id = created.data["id"]
+
+        anon_list = self.client.get("/api/orders/bulk-inquiries/")
+        self.assertEqual(anon_list.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.user_a)
+        customer_list = self.client.get("/api/orders/bulk-inquiries/")
+        self.assertEqual(customer_list.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=self.admin)
+        listed = self.client.get("/api/orders/bulk-inquiries/")
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(listed.data["count"], 1)
+
+        quoted = self.client.patch(
+            f"/api/orders/bulk-inquiries/{inquiry_id}/",
+            {
+                "status": "quoted",
+                "quoted_total": "2350.00",
+                "admin_notes": "Includes custom chest print.",
+            },
+            format="json",
+        )
+        self.assertEqual(quoted.status_code, status.HTTP_200_OK)
+        self.assertEqual(quoted.data["status"], "quoted")
+        self.assertEqual(Decimal(str(quoted.data["quoted_total"])), Decimal("2350.00"))
+
+
 
 
