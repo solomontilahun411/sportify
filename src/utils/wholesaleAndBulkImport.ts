@@ -408,6 +408,8 @@ export function parseProductImportCsv(
     const rawPrice = Number(get(row, 'price'));
     const rawOrigStr = get(row, 'original_price');
     const rawOrig = rawOrigStr ? Number(rawOrigStr) : undefined;
+    const rawCostStr = get(row, 'cost_price');
+    const rawCost = rawCostStr ? Number(rawCostStr) : undefined;
     const rawStockStr = get(row, 'stock');
     const rawStock = rawStockStr === '' ? 10 : Number(rawStockStr);
     const rawCategory = (get(row, 'category') || 'running-shoes').toLowerCase() as ProductCategory;
@@ -432,6 +434,9 @@ export function parseProductImportCsv(
     }
     if (rawOrig !== undefined && (!Number.isFinite(rawOrig) || rawOrig < 0 || rawOrig > 100000)) {
       return fail('Original price is invalid.');
+    }
+    if (rawCost !== undefined && (!Number.isFinite(rawCost) || rawCost < 0 || rawCost > 100000)) {
+      return fail('Cost price is invalid.');
     }
     if (!Number.isFinite(rawStock) || rawStock < 0 || rawStock > 100000) {
       return fail('Stock must be between 0 and 100,000.');
@@ -489,6 +494,8 @@ export function parseProductImportCsv(
         description,
         price,
         originalPrice,
+        costPrice:
+          rawCost !== undefined ? Math.round(rawCost * 100) / 100 : match?.costPrice,
         discountPercent,
         category: rawCategory,
         categoryLabel: VALID_CATEGORIES[rawCategory],

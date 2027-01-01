@@ -35,6 +35,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "gender",
             "price",
             "original_price",
+            "cost_price",
             "discount_percent",
             "is_new",
             "is_featured",
@@ -44,3 +45,16 @@ class ProductSerializer(serializers.ModelSerializer):
             "variants",
             "created_at",
         )
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        is_admin = bool(
+            user
+            and user.is_authenticated
+            and (getattr(user, "is_staff", False) or getattr(user, "role", "") == "admin")
+        )
+        if not is_admin:
+            data.pop("cost_price", None)
+        return data

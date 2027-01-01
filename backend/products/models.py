@@ -28,6 +28,7 @@ class Product(models.Model):
     gender = models.CharField(max_length=16, choices=GENDER_CHOICES, default="unisex")
     price = models.DecimalField(max_digits=10, decimal_places=2)
     original_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    cost_price = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     is_new = models.BooleanField(default=False)
     is_featured = models.BooleanField(default=False)
     is_trending = models.BooleanField(default=False)

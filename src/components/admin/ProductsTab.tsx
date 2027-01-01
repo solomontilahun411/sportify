@@ -78,6 +78,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('120');
   const [originalPrice, setOriginalPrice] = useState('');
+  const [costPrice, setCostPrice] = useState('');
   const [stock, setStock] = useState('25');
   const [category, setCategory] = useState<ProductCategory>('running-shoes');
   const [sport, setSport] = useState<SportSlug>('running');
@@ -116,6 +117,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setDescription('');
     setPrice('120');
     setOriginalPrice('');
+    setCostPrice('');
     setStock('25');
     setCategory('running-shoes');
     setSport('running');
@@ -139,6 +141,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
     setDescription(prod.description);
     setPrice(String(prod.price));
     setOriginalPrice(prod.originalPrice ? String(prod.originalPrice) : '');
+    setCostPrice(prod.costPrice !== undefined ? String(prod.costPrice) : '');
     setStock(String(prod.stock));
     setCategory(prod.category);
     setSport(prod.sport);
@@ -162,6 +165,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
       description: prod.description,
       price: prod.price,
       originalPrice: prod.originalPrice,
+      costPrice: prod.costPrice,
       discountPercent: prod.discountPercent,
       category: prod.category,
       categoryLabel: prod.categoryLabel,
@@ -199,6 +203,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
 
     const numPrice = Math.max(1, Number(price) || 0);
     const numOrig = originalPrice.trim() ? Number(originalPrice) : undefined;
+    const numCost = costPrice.trim() ? Number(costPrice) : undefined;
     const discountPercent =
       numOrig && numOrig > numPrice ? Math.round(((numOrig - numPrice) / numOrig) * 100) : undefined;
     const sizes = parseCsvList(sizesInput);
@@ -219,6 +224,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
         `${name.trim()} engineered for breathable comfort and responsive support across training and daily wear.`,
       price: numPrice,
       originalPrice: numOrig && numOrig > 0 ? numOrig : undefined,
+      costPrice: numCost !== undefined && Number.isFinite(numCost) && numCost >= 0 ? numCost : undefined,
       discountPercent,
       stock: Math.max(0, Number(stock) || 0),
       category,
@@ -526,7 +532,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
                   Price ($) *
@@ -543,7 +549,7 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
               </div>
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
-                  Compare Price ($)
+                  Compare ($)
                 </label>
                 <input
                   type="number"
@@ -551,6 +557,20 @@ export const ProductsTab: React.FC<ProductsTabProps> = ({
                   step="0.01"
                   value={originalPrice}
                   onChange={(e) => setOriginalPrice(e.target.value)}
+                  className="h-10 w-full border border-[#D4D4D4] px-3 text-sm outline-none focus:border-black tabular-nums"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider mb-1">
+                  Unit Cost ($)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={costPrice}
+                  onChange={(e) => setCostPrice(e.target.value)}
+                  placeholder="Optional"
                   className="h-10 w-full border border-[#D4D4D4] px-3 text-sm outline-none focus:border-black tabular-nums"
                 />
               </div>

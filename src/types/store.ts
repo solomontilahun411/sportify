@@ -30,6 +30,7 @@ export interface Product {
   description: string;
   price: number;
   originalPrice?: number;
+  costPrice?: number;
   discountPercent?: number;
   category: ProductCategory;
   categoryLabel: string;

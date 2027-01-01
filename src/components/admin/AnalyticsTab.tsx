@@ -13,6 +13,7 @@ import {
 } from 'recharts';
 import { Star } from 'lucide-react';
 import { SafeImage } from '../SafeImage';
+import { ProfitAndZonesPanel } from './ProfitAndZonesPanel';
 import type { Order, Product } from '../../types/store';
 import {
   computeCategoryOrSportSales,
@@ -133,6 +134,9 @@ export const AnalyticsTab: React.FC<AnalyticsTabProps> = ({ products, orders }) 
           </p>
         </div>
       </div>
+
+      {/* Profit, Margin & Delivery Zone Analytics */}
+      <ProfitAndZonesPanel products={products} orders={orders} />
 
       {/* Main Revenue / Demand Bar Chart */}
       <div className="border border-[#E5E5E5] bg-white p-6">
